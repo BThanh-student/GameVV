@@ -1,0 +1,31 @@
+/* ==========================================================
+   base.css — biến màu, reset, khung trang
+   Bước 3.0: tách nguyên văn từ <style> của bản gốc, không đổi giá trị.
+   ========================================================== */
+:root {
+  --bg: #0b1120;
+  --card: #151f32;
+  --card-light: #24324d;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --purple: #8b5cf6;
+  --cyan: #06b6d4;
+}
+* { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden;
+}
+header {
+  background: #060a14; padding: 12px 24px;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid #1e293b; flex-wrap: wrap; gap: 10px; z-index: 20;
+}
+header h1 { margin: 0; font-size: 1.15rem; color: #38bdf8; letter-spacing: 0.5px; }
+.container { max-width: 1320px; width: 100%; margin: 18px auto; padding: 0 16px; flex: 1; }
+h2, h3, h4 { margin-top: 0; }

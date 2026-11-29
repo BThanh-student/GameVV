@@ -1,0 +1,11 @@
+/* ==========================================================
+   layout.css — bố cục lưới và responsive
+   Bước 3.0: tách nguyên văn từ <style> của bản gốc, không đổi giá trị.
+   ========================================================== */
+
+/* Layout chia cột chính + Bảng xếp hạng bên hông */
+.arena-layout { display: grid; grid-template-columns: 1fr 330px; gap: 18px; align-items: start; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media (max-width: 960px) { .arena-layout { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .grid-2, .grid-4 { grid-template-columns: 1fr 1fr; } }

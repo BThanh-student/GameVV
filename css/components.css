@@ -1,0 +1,53 @@
+/* ==========================================================
+   components.css — thành phần dùng chung toàn app
+   Bước 3.0: tách nguyên văn từ <style> của bản gốc, không đổi giá trị.
+   Thứ tự nạp trong index.html: base → layout → components → features.
+   ========================================================== */
+.card {
+  background: var(--card); border-radius: 14px; padding: 18px;
+  margin-bottom: 18px; border: 1px solid #263552;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.3);
+}
+
+input, select {
+  width: 100%; padding: 10px 12px; margin: 6px 0 12px;
+  border-radius: 8px; border: 1px solid #3b4f75;
+  background: #0b1120; color: var(--text); font-size: 0.92rem;
+}
+button {
+  padding: 10px 15px; border: none; border-radius: 8px;
+  background: var(--primary); color: white; font-weight: 600;
+  cursor: pointer; transition: 0.18s; font-size: 0.9rem;
+}
+button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+button.btn-success { background: var(--success); }
+button.btn-warning { background: var(--warning); color: #000; }
+button.btn-danger { background: var(--danger); }
+button.btn-purple { background: var(--purple); }
+button.btn-cyan { background: var(--cyan); color: #000; }
+button.btn-outline { background: transparent; border: 1px solid #64748b; }
+button.btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+button:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 700; background: var(--card-light);
+}
+.badge-admin { background: var(--purple); }
+.badge-guest { background: var(--primary); }
+.badge-online { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid #10b981; }
+.badge-offline { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid #f59e0b; }
+.badge-seal { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; border: 1px solid #8b5cf6; }
+
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tab-btn { flex: 1; background: var(--card-light); }
+.tab-btn.active { background: var(--primary); }
+
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.88rem; }
+th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid #263552; }
+.hidden { display: none !important; }
+.alert-danger {
+  background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger);
+  color: #fca5a5; padding: 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.9rem;
+}

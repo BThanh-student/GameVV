@@ -1,0 +1,5 @@
+Chép file index.html CŨ của bạn vào thư mục này với tên:
+
+    index.original.html
+
+Không sửa gì trong file đó. tools/verify-lift.mjs sẽ đọc nó để đối chiếu với bản mới.
