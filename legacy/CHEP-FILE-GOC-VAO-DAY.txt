@@ -1,4 +1,5 @@
-THU MUC LUU BAN GOC
+Chép file index.html CŨ của bạn vào thư mục này với tên:
 
-Neu muon giu ban index.html truoc khi tach giao dien, hay sao chep ban goc vao day voi ten index.original.html.
-Ban goc chi de doi chieu/du phong; GameVV hien tai khong can file nay de chay.
+    index.original.html
+
+Không sửa gì trong file đó. tools/verify-lift.mjs sẽ đọc nó để đối chiếu với bản mới.

@@ -1,294 +1,124 @@
 /* =========================================================
-   celebration.css
-   Hiệu ứng chiến thắng, tăng hạng, trao thưởng và toast.
-
-   Chỉ kích hoạt bằng class do celebration.js thêm vào.
+   celebration.css — Toast, confetti, thẻ chúc mừng, nút nhận thưởng
+   Chỉ kích hoạt bằng class do js/features/celebration.js thêm vào.
    ========================================================= */
 
 .gv-celebration-layer {
   position: fixed;
   inset: 0;
   z-index: 1200;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   pointer-events: none;
 }
 
+/* ---------- Confetti (trang trí → ẩn hẳn khi giảm chuyển động) ---------- */
 .gv-confetti {
   position: absolute;
-
   width: 8px;
   height: 14px;
-
   border-radius: 2px;
-
   opacity: 0;
   animation: gvConfettiFall 2.4s ease-in forwards;
 }
 
 @keyframes gvConfettiFall {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, -12vh, 0) rotate(0deg);
-  }
-
-  12% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--gv-x, 0), 108vh, 0)
-      rotate(var(--gv-rotate, 360deg));
-  }
+  0% { opacity: 0; transform: translate3d(0, -12vh, 0) rotate(0deg); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--gv-x, 0), 108vh, 0) rotate(var(--gv-rotate, 360deg)); }
 }
 
+/* ---------- Thẻ chúc mừng ---------- */
 .gv-reward-card {
   max-width: min(420px, calc(100vw - 32px));
   padding: 22px;
-
   text-align: center;
-
   color: #f8fafc;
-  background: rgba(15, 23, 42, 0.94);
+  background: var(--ink-800);
   border: 1px solid rgba(251, 191, 36, 0.5);
-  border-radius: 18px;
-
-  box-shadow:
-    0 0 0 1px rgba(251, 191, 36, 0.16),
-    0 24px 60px rgba(2, 6, 23, 0.55);
-
-  animation: gvRewardIn 320ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  border-radius: var(--r-panel);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.14), 0 24px 60px rgba(2, 6, 23, 0.55);
+  animation: gvRewardIn 320ms var(--ease-out) both;
 }
 
-.gv-reward-card .gv-reward-title {
-  margin: 0 0 8px;
-
-  font-size: 1.25rem;
-  font-weight: 800;
-
-  color: var(--gv-gold, #fbbf24);
-}
-
-.gv-reward-card .gv-reward-text {
-  margin: 0;
-
-  font-size: 0.94rem;
-  line-height: 1.5;
-
-  color: #cbd5e1;
-}
+.gv-reward-trophy { display: block; margin-bottom: 8px; font-size: 1.8rem; color: var(--amber); }
+.gv-reward-card .gv-reward-title { margin: 0 0 6px; font-size: 1.25rem; font-weight: 800; color: var(--amber); }
+.gv-reward-card .gv-reward-text { margin: 0; font-size: 0.94rem; line-height: 1.5; color: #cbd5e1; }
 
 @keyframes gvRewardIn {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.94);
-  }
+  from { opacity: 0; transform: translateY(18px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
 
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+/* ---------- Toast: xếp chồng trong một vùng cố định, không cần translate(-50%) ---------- */
+.gv-toast-region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  pointer-events: none;
 }
 
 .gv-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 22px;
-  z-index: 1300;
-
-  max-width: min(420px, calc(100vw - 24px));
-
+  max-width: min(440px, 100%);
   padding: 12px 16px;
-
   font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.4;
-
   color: #f8fafc;
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  border-radius: 12px;
-
+  background: var(--ink-800);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: var(--r-row);
   box-shadow: 0 16px 40px rgba(2, 6, 23, 0.5);
-
-  transform: translate(-50%, 16px);
-  opacity: 0;
-
-  animation: gvToastIn 240ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  animation: gvToastIn 240ms var(--ease-out) both;
+  transition: opacity 200ms ease, transform 200ms ease;
 }
 
-.gv-toast.success {
-  border-color: rgba(52, 211, 153, 0.55);
-}
+.gv-toast--success { border-color: rgba(52, 211, 153, 0.6); }
+.gv-toast--warning { border-color: rgba(251, 191, 36, 0.6); }
+.gv-toast--danger { border-color: rgba(248, 113, 113, 0.6); }
 
-.gv-toast.warning {
-  border-color: rgba(251, 191, 36, 0.55);
-}
-
-.gv-toast.danger {
-  border-color: rgba(248, 113, 113, 0.55);
-}
+.gv-toast.is-leaving { opacity: 0; transform: translateY(8px); animation: none; }
 
 @keyframes gvToastIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 16px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }
 
-.gv-toast.gv-toast-out {
-  animation: gvToastOut 200ms ease forwards;
-}
-
-@keyframes gvToastOut {
-  from {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-
-  to {
-    opacity: 0;
-    transform: translate(-50%, 12px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gv-confetti,
-  .gv-reward-card,
-  .gv-toast {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-}
-/* =========================================================
-   RICKROLL EASTER EGG
-   Chỉ hiển thị trong vùng Admin ở màn tổng kết.
-   ========================================================= */
-
+/* ---------- Nút nhận thưởng ---------- */
 .gv-reward-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-
-  margin-left: 10px;
-  padding: 13px 22px;
-
+  padding: 12px 22px;
   font-size: 0.95rem;
   font-weight: 800;
-  letter-spacing: 0.4px;
-
   color: #1a1005;
-  background-image: linear-gradient(
-    135deg,
-    #fbbf24,
-    #f59e0b 55%,
-    #d97706
-  );
-
+  background-image: linear-gradient(180deg, #fcd34d, #f59e0b);
   border: 1px solid rgba(251, 191, 36, 0.65);
-  border-radius: 14px;
-
-  cursor: pointer;
-
-  box-shadow:
-    0 0 0 1px rgba(251, 191, 36, 0.18),
-    0 14px 34px rgba(180, 83, 9, 0.28);
-
-  animation: gvRewardButtonIn 420ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  border-radius: var(--r-row);
+  box-shadow: 0 10px 26px rgba(180, 83, 9, 0.28);
 }
 
-.gv-reward-button:hover {
-  transform: translateY(-2px) scale(1.02);
-
-  filter: brightness(1.08);
-
-  box-shadow:
-    0 0 0 1px rgba(251, 191, 36, 0.3),
-    0 18px 42px rgba(180, 83, 9, 0.36);
-}
-
-.gv-reward-button:active {
-  transform: translateY(1px) scale(0.98);
-}
-
-.gv-reward-button:focus-visible {
-  outline: 2px solid #fbbf24;
-  outline-offset: 3px;
-}
-
-.gv-reward-icon {
-  font-size: 1.15rem;
-  line-height: 1;
-}
-
-.gv-reward-label {
-  white-space: nowrap;
-}
-
-@keyframes gvRewardButtonIn {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.94);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.gv-reward-fallback-link {
-  display: inline-block;
-
-  margin-left: 10px;
-  padding: 10px 14px;
-
-  font-size: 0.88rem;
-  font-weight: 700;
-
-  color: #fde68a;
-  background-color: rgba(251, 191, 36, 0.12);
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  border-radius: 12px;
-
-  text-decoration: none;
-}
-
-.gv-reward-fallback-link:hover {
-  background-color: rgba(251, 191, 36, 0.2);
-}
+.gv-reward-button:hover:not(:disabled) { box-shadow: 0 14px 32px rgba(180, 83, 9, 0.38); }
+.gv-reward-button:focus-visible { outline: 2px solid #fbbf24; outline-offset: 3px; }
+.gv-reward-icon { font-size: 1.1rem; line-height: 1; }
+.gv-reward-label { white-space: nowrap; }
 
 @media (max-width: 639px) {
-  .gv-reward-button {
-    width: 100%;
-    margin: 10px 0 0;
-
-    justify-content: center;
-  }
-
-  .gv-reward-fallback-link {
-    width: 100%;
-
-    margin: 10px 0 0;
-
-    text-align: center;
-  }
+  .gv-reward-button { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gv-reward-button {
-    animation: none !important;
-    transition: none !important;
-  }
+  .gv-confetti { display: none; }
+  .gv-reward-card,
+  .gv-toast { animation: none; }
 }

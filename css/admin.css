@@ -1,0 +1,45 @@
+/* =========================================================
+   admin.css — Màn hình Quản trò
+   ========================================================= */
+
+.setup-card { max-width: 640px; margin: 16px auto; }
+
+.command-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.room-id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+#adminRoomCode {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+}
+
+.command-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.q-list { max-height: 360px; overflow-y: auto; padding-right: 2px; }
+
+.q-item {
+  background: var(--ink-900);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--sky);
+  border-radius: var(--r-row);
+}
+
+.q-item.asked { border-left-color: var(--mint); opacity: 0.55; }
+.q-text { margin-top: 4px; font-size: 0.88rem; line-height: 1.45; }
+
+.current-box { color: #cbd5e1; line-height: 1.5; }
+.current-q { color: #7dd3fc; font-size: 1.02rem; font-weight: 700; }
+
+@media (max-width: 640px) {
+  #adminRoomCode { font-size: 1.5rem; }
+  .command-actions button { flex: 1 1 auto; }
+}

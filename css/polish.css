@@ -1,609 +1,369 @@
 /* =========================================================
-   polish.css
-   UI/UX Lift cho GameVV.
-   Phong cách: Anime RPG × Modern School Game × Gaming UI.
+   polish.css — Lớp giao diện thống nhất (nạp sau các file gốc)
 
-   Nguyên tắc:
-   - Additive only.
-   - Không đổi ID/class mà legacy.js sử dụng.
-   - Không đổi gameplay, scoring, PeerJS, protocol.
-   - Load sau cùng để nâng cấp giao diện.
+   Nguyên tắc: không đổi ID/class mà JS dùng; không đổi gameplay/luật/giao thức.
+   So với bản trước: bỏ backdrop-filter trên thẻ/hàng/nút (nặng máy, trái checklist),
+   bỏ lớp sheen trên mọi nút, bỏ glow khi rê chuột vào thẻ, sửa lớp phủ conic của
+   .gacha-box (trước đây phủ cả trang vì thiếu position: relative).
    ========================================================= */
 
-/* ---------------------------------------------------------
-   1. GLOBAL BACKGROUND
-   --------------------------------------------------------- */
+/* ---------- 1. Nền, chữ, tiện ích ---------- */
+* { font-family: inherit; }
+
+html { -webkit-text-size-adjust: 100%; }
 
 body {
-  position: relative;
-
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
   background:
-    radial-gradient(
-      1100px 620px at 10% -10%,
-      rgba(56, 189, 248, 0.10),
-      transparent 60%
-    ),
-    radial-gradient(
-      900px 560px at 95% 0%,
-      rgba(168, 85, 247, 0.10),
-      transparent 62%
-    ),
-    radial-gradient(
-      1000px 700px at 50% 115%,
-      rgba(6, 182, 212, 0.07),
-      transparent 65%
-    ),
-    #070b18;
+    radial-gradient(900px 480px at 8% -8%, rgba(56, 189, 248, 0.10), transparent 60%),
+    radial-gradient(800px 460px at 96% 0%, rgba(167, 139, 250, 0.09), transparent 62%),
+    var(--ink-950);
+  background-attachment: fixed;
 }
 
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
+::selection { background: rgba(56, 189, 248, 0.35); }
 
-  background-image:
-    linear-gradient(
-      rgba(255, 255, 255, 0.026) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.026) 1px,
-      transparent 1px
-    );
-
-  background-size: 44px 44px;
-
-  mask-image: radial-gradient(
-    circle at 50% 18%,
-    black,
-    transparent 78%
-  );
+:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
 }
 
-/* ---------------------------------------------------------
-   2. HEADER
-   --------------------------------------------------------- */
+h2, h3, h4 { margin-top: 0; line-height: 1.3; font-weight: 700; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.05rem; }
+h4 { font-size: 0.95rem; }
 
+label {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.muted { color: var(--muted); }
+.small { font-size: 0.82rem; }
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.divider { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+
+/* Icon & emoji: một cách hiển thị duy nhất */
+.gv-ico { margin-inline-end: 0.4em; width: 1.1em; text-align: center; }
+.ico-warn { color: var(--amber); margin-inline-end: 0; }
+.gv-emoji { font-family: var(--font-emoji); font-style: normal; line-height: 1; }
+
+/* ---------- 2. Header ---------- */
 header {
-  position: relative;
-
-  padding: 14px 24px;
-
-  background:
-    linear-gradient(
-      90deg,
-      rgba(7, 11, 24, 0.96),
-      rgba(15, 23, 42, 0.9),
-      rgba(7, 11, 24, 0.96)
-    );
-
-  border-bottom: 1px solid rgba(56, 189, 248, 0.16);
-
-  backdrop-filter: blur(10px);
+  padding: 12px 24px;
+  background: var(--ink-900);
+  border-bottom: 1px solid var(--line);
 }
 
 header h1 {
-  position: relative;
-
-  font-size: 1.08rem;
+  font-size: 1.05rem;
   font-weight: 800;
-  letter-spacing: 0.6px;
-
-  color: #7dd3fc;
-  text-shadow:
-    0 0 14px rgba(56, 189, 248, 0.28),
-    0 2px 10px rgba(2, 6, 23, 0.8);
+  letter-spacing: 0.2px;
+  color: #e0f2fe;
 }
 
-/* ---------------------------------------------------------
-   3. CARD: RPG PANEL
-   --------------------------------------------------------- */
+header h1 .gv-ico { color: var(--sky); }
 
+.status-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---------- 3. Khung (card) ---------- */
 .card {
-  position: relative;
-
-  background:
-    linear-gradient(
-      160deg,
-      rgba(30, 41, 59, 0.72),
-      rgba(15, 23, 42, 0.88)
-    );
-
-  border: 1px solid rgba(56, 189, 248, 0.16);
-  border-radius: 18px;
-
-  backdrop-filter: blur(10px);
-  box-shadow:
-    0 18px 40px rgba(2, 6, 23, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-
-  transition:
-    border-color 220ms ease,
-    box-shadow 220ms ease,
-    transform 220ms ease;
+  padding: 18px;
+  background: var(--ink-800);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-1);
 }
 
-.card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-
-  background: linear-gradient(
-    135deg,
-    rgba(56, 189, 248, 0.09),
-    transparent 38%,
-    transparent 70%,
-    rgba(168, 85, 247, 0.09)
-  );
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
-.card:hover {
-  border-color: rgba(56, 189, 248, 0.34);
-  box-shadow:
-    0 0 0 1px rgba(56, 189, 248, 0.14),
-    0 20px 46px rgba(2, 6, 23, 0.5);
+.card-head h3 { margin: 0; }
+
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ---------- 4. Ô nhập ---------- */
+input, select {
+  padding: 11px 12px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--ink-600);
+  background: var(--ink-900);
+  font-size: 0.95rem;
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 }
 
-/* ---------------------------------------------------------
-   4. BUTTONS
-   --------------------------------------------------------- */
+input::placeholder { color: var(--dim); }
 
-.btn,
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--sky);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+input[type="file"] { padding: 9px 10px; font-size: 0.86rem; }
+
+/* ---------- 5. Nút ---------- */
 button {
   position: relative;
-  overflow: hidden;
-
-  border-radius: 10px;
-  box-shadow: 0 5px 18px rgba(2, 6, 23, 0.32);
+  min-height: 40px;
+  border-radius: var(--r-ctl);
+  font-family: inherit;
+  line-height: 1.2;
+  background-image: linear-gradient(180deg, #2f6df0, #2257d6);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.3);
 }
 
-.btn::after,
-button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+button:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
 
-  background: linear-gradient(
-    120deg,
-    transparent 18%,
-    rgba(255, 255, 255, 0.16) 48%,
-    transparent 78%
-  );
+button.btn-success { background-image: linear-gradient(180deg, #059669, #047857); color: #fff; }
+button.btn-purple { background-image: linear-gradient(180deg, #7c3aed, #6d28d9); color: #fff; }
+button.btn-danger { background-image: linear-gradient(180deg, #dc2626, #b91c1c); color: #fff; }
+button.btn-warning { background-image: linear-gradient(180deg, #fbbf24, #f59e0b); color: #1a1005; }
+button.btn-cyan { background-image: linear-gradient(180deg, #22d3ee, #06b6d4); color: #04121f; }
 
-  opacity: 0;
-  transform: translateX(-70%);
-
-  transition:
-    opacity 220ms ease,
-    transform 220ms ease;
+button.btn-outline {
+  background: transparent;
+  background-image: none;
+  border: 1px solid var(--ink-600);
+  box-shadow: none;
+  color: var(--text);
 }
 
-.btn:hover:not(:disabled)::after,
-button:hover:not(:disabled)::after {
-  opacity: 1;
-  transform: translateX(70%);
-}
+button.btn-outline:hover:not(:disabled) { border-color: var(--sky); }
+button.btn-sm { min-height: 34px; padding: 6px 11px; font-size: 0.82rem; }
+button.btn-block { width: 100%; }
+button:disabled { opacity: 0.45; box-shadow: none; }
 
-.btn:active:not(:disabled),
-button:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
-}
+.row-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.row-actions .grow { flex: 1; }
 
-.btn-success {
-  background-image: linear-gradient(
-    135deg,
-    #10b981,
-    #059669
-  );
-}
-
-.btn-purple {
-  background-image: linear-gradient(
-    135deg,
-    #a855f7,
-    #7c3aed
-  );
-}
-
-.btn-cyan {
-  background-image: linear-gradient(
-    135deg,
-    #06b6d4,
-    #0891b2
-  );
-}
-
-.btn-warning {
-  background-image: linear-gradient(
-    135deg,
-    #f59e0b,
-    #d97706
-  );
-}
-
-.btn-danger {
-  background-image: linear-gradient(
-    135deg,
-    #ef4444,
-    #b91c1c
-  );
-}
-
-.btn-outline {
-  background-color: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(100, 116, 139, 0.55);
-}
-
-.btn-outline:hover {
-  border-color: rgba(56, 189, 248, 0.55);
-}
-
-/* ---------------------------------------------------------
-   5. BADGES
-   --------------------------------------------------------- */
-
+/* ---------- 6. Badge ---------- */
 .badge {
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  backdrop-filter: blur(6px);
+  border: 1px solid var(--line);
+  background: var(--ink-700);
 }
 
-.badge-admin {
-  background-image: linear-gradient(
-    135deg,
-    rgba(168, 85, 247, 0.92),
-    rgba(124, 58, 237, 0.92)
-  );
-}
+.badge-admin { background: #6d28d9; border-color: transparent; color: #fff; }
+.badge-guest { background: #2257d6; border-color: transparent; color: #fff; }
+.badge-online { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.5); }
+.badge-offline { background: rgba(251, 191, 36, 0.12); color: #fcd34d; border-color: rgba(251, 191, 36, 0.45); }
+.badge-seal { background: rgba(167, 139, 250, 0.14); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.5); }
 
-.badge-guest {
-  background-image: linear-gradient(
-    135deg,
-    rgba(56, 189, 248, 0.92),
-    rgba(37, 99, 235, 0.92)
-  );
-}
-
-.badge-online {
-  border-color: rgba(52, 211, 153, 0.55);
-  box-shadow: 0 0 14px rgba(52, 211, 153, 0.16);
-}
-
-.badge-offline {
-  border-color: rgba(251, 191, 36, 0.55);
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.14);
-}
-
-.badge-seal {
-  border-color: rgba(168, 85, 247, 0.55);
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.16);
-}
-
-/* ---------------------------------------------------------
-   6. AUTH SCREEN
-   --------------------------------------------------------- */
-
-#authScreen {
-  max-width: 520px;
-  margin: 28px auto;
-}
-
-#authScreen .tabs {
+/* ---------- 7. Tab ---------- */
+.tabs {
   padding: 4px;
-
-  background-color: rgba(11, 17, 32, 0.6);
-  border: 1px solid rgba(56, 189, 248, 0.14);
-  border-radius: 14px;
+  background: var(--ink-900);
+  border: 1px solid var(--line);
+  border-radius: var(--r-row);
 }
 
-#authScreen .tab-btn {
-  border-radius: 10px;
+.tab-btn {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: var(--muted);
+  border-radius: var(--r-ctl);
 }
 
-#authScreen .tab-btn.active {
-  background-image: linear-gradient(
-    135deg,
-    #38bdf8,
-    #2563eb
-  );
-
-  box-shadow:
-    0 0 0 1px rgba(56, 189, 248, 0.28),
-    0 10px 24px rgba(37, 99, 235, 0.24);
+.tab-btn.active {
+  background-image: linear-gradient(180deg, #2f6df0, #2257d6);
+  color: #fff;
 }
 
-#authScreen input {
-  background-color: rgba(11, 17, 32, 0.78);
+/* ---------- 8. Bảng ---------- */
+th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-#authScreen input:focus {
-  border-color: rgba(56, 189, 248, 0.7);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
-}
+td { border-bottom: 1px solid var(--line); }
+tbody tr:hover { background: rgba(56, 189, 248, 0.05); }
 
-/* ---------------------------------------------------------
-   7. ADMIN: ROOM CODE & STATUS
-   --------------------------------------------------------- */
+/* ---------- 9. Cảnh báo ---------- */
+.alert-danger { border-radius: var(--r-row); line-height: 1.5; }
+.alert-danger .gv-ico { color: var(--coral); }
 
-#adminRoomCode {
-  color: #7dd3fc;
-  text-shadow:
-    0 0 18px rgba(56, 189, 248, 0.4),
-    0 2px 8px rgba(2, 6, 23, 0.7);
-}
-
-#adminSealBadge {
-  color: #c4b5fd;
-}
-
-#adminQuestionList .q-item {
-  background-color: rgba(11, 17, 32, 0.68);
-  border-left-color: rgba(56, 189, 248, 0.7);
-}
-
-#adminQuestionList .q-item.asked {
-  border-left-color: rgba(52, 211, 153, 0.7);
-}
-
-#adminCurrentQBox {
-  color: #cbd5e1;
-}
-
-#adminCurrentQBox b {
-  color: #7dd3fc;
-}
-
-/* ---------------------------------------------------------
-   8. TIMER
-   --------------------------------------------------------- */
-
+/* ---------- 10. Đồng hồ ---------- */
 .timer-pill {
-  color: #7dd3fc;
-  background-color: rgba(56, 189, 248, 0.12);
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.1);
   border-color: rgba(56, 189, 248, 0.45);
-
-  box-shadow:
-    inset 0 0 0 1px rgba(56, 189, 248, 0.1),
-    0 0 20px rgba(56, 189, 248, 0.12);
+  font-variant-numeric: tabular-nums;
 }
 
 .timer-pill.urgent {
-  color: #fca5a5;
-  background-color: rgba(239, 68, 68, 0.16);
-  border-color: rgba(239, 68, 68, 0.55);
-
-  box-shadow:
-    inset 0 0 0 1px rgba(239, 68, 68, 0.14),
-    0 0 24px rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.6);
 }
 
-/* ---------------------------------------------------------
-   9. GACHA
-   --------------------------------------------------------- */
-
+/* ---------- 11. Thẻ Gacha ---------- */
 .gacha-box {
+  position: relative;            /* sửa lỗi: lớp phủ ::after trước đây phủ cả trang */
+  isolation: isolate;
+  overflow: hidden;
+  margin-bottom: 16px;
   background:
-    radial-gradient(
-      120% 100% at 50% 0%,
-      rgba(168, 85, 247, 0.28),
-      transparent 62%
-    ),
-    linear-gradient(135deg, #1b1035, #2a0f3d);
-
-  border-color: rgba(168, 85, 247, 0.55);
-
-  box-shadow:
-    0 0 0 1px rgba(168, 85, 247, 0.16),
-    0 20px 44px rgba(88, 28, 135, 0.25);
+    radial-gradient(120% 100% at 50% 0%, rgba(167, 139, 250, 0.24), transparent 62%),
+    linear-gradient(160deg, #1b1240, #2a1148);
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 16px 40px rgba(76, 29, 149, 0.28);
 }
 
 .gacha-box::after {
   content: "";
   position: absolute;
-  inset: -1px;
-  border-radius: inherit;
+  inset: 0;
+  z-index: -1;
   pointer-events: none;
-
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(168, 85, 247, 0.35) 70deg,
-    transparent 150deg
-  );
-
-  opacity: 0.42;
+  background: conic-gradient(from 200deg at 50% 0%, transparent 0deg, rgba(167, 139, 250, 0.22) 60deg, transparent 130deg);
 }
 
-.gacha-type-tag.tag-chance {
-  background-image: linear-gradient(
-    135deg,
-    #0ea5e9,
-    #0284c7
-  );
+.gacha-type-tag {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
 }
 
-.gacha-type-tag.tag-fate {
-  background-image: linear-gradient(
-    135deg,
-    #a855f7,
-    #7c3aed
-  );
-}
+.gacha-type-tag.tag-chance { background: #0369a1; }
+.gacha-type-tag.tag-fate { background: #6d28d9; }
+.gacha-title { margin: 4px 0; }
+.gacha-desc { margin: 4px 0 12px; font-size: 0.9rem; color: #e2e8f0; }
+.gacha-targets { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.gacha-log { font-weight: 700; color: #ede9fe; line-height: 1.5; }
+.gacha-note { color: #c4b5fd; font-weight: 600; }
 
-/* ---------------------------------------------------------
-   10. GUEST: STATS & QUESTION
-   --------------------------------------------------------- */
-
-.stat-box {
-  background-color: rgba(11, 17, 32, 0.68);
-  border-color: rgba(43, 58, 92, 0.8);
-
-  backdrop-filter: blur(6px);
-}
-
-.progress-bg {
-  background-color: rgba(36, 50, 77, 0.85);
-}
-
-.progress-fill {
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
-}
-
-#guestQTitle {
-  color: #f8fafc;
-  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.7);
-}
-
-#guestOptionsArea .option-btn,
+/* ---------- 12. Lựa chọn trả lời ---------- */
 .option-btn {
-  background-color: rgba(11, 17, 32, 0.72);
-  border-color: rgba(59, 79, 117, 0.7);
-
-  backdrop-filter: blur(6px);
+  background-color: var(--ink-900);
+  background-image: none;
+  border: 1px solid var(--ink-600);
+  box-shadow: none;
+  padding: 13px 15px;
+  font-weight: 500;
+  font-size: 0.95rem;
 }
 
-#guestOptionsArea .option-btn:hover,
 .option-btn:hover:not(:disabled) {
-  border-color: rgba(56, 189, 248, 0.55);
-  background-color: rgba(26, 39, 64, 0.88);
-
-  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.36);
+  border-color: var(--sky);
+  background-color: var(--ink-700);
 }
 
-#guestOptionsArea .option-btn.selected,
 .option-btn.selected {
-  border-color: rgba(56, 189, 248, 0.75);
+  border-color: var(--sky);
   background-color: rgba(56, 189, 248, 0.14);
 }
 
-#guestFeedback {
-  color: #7dd3fc;
+.option-btn:disabled:not(.selected) { opacity: 0.5; }
+
+/* ---------- 13. Biểu đồ bình chọn (dùng chung Admin/Guest) ---------- */
+.chart-title { margin: 0 0 10px; }
+
+.bar-row {
+  padding: 11px 12px;
+  margin-bottom: 10px;
+  background: var(--ink-900);
+  border: 1px solid var(--line);
+  border-radius: var(--r-row);
 }
 
-/* ---------------------------------------------------------
-   11. LEADERBOARD
-   --------------------------------------------------------- */
+.bar-name { font-size: 0.88rem; font-weight: 600; }
 
-.sb-row {
-  background-color: rgba(11, 17, 32, 0.68);
-  border-color: rgba(43, 58, 92, 0.8);
-
-  backdrop-filter: blur(6px);
+.bar-track {
+  position: relative;
+  height: 24px;
+  margin: 8px 0 2px;
+  background: var(--ink-700);
+  border-radius: 7px;
+  overflow: hidden;
 }
 
-.sb-row:hover {
-  border-color: rgba(56, 189, 248, 0.4);
+.bar-fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: linear-gradient(90deg, #7c3aed, #a78bfa);
 }
 
-.sb-row.rank-1 {
-  border-color: rgba(251, 191, 36, 0.55);
-  box-shadow: 0 0 18px rgba(251, 191, 36, 0.14);
+.bar-value {
+  position: relative;
+  display: block;
+  padding-left: 10px;
+  line-height: 24px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.6);
 }
 
-.sb-row.rank-2 {
-  border-color: rgba(203, 213, 225, 0.42);
-}
+.judge-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.judged { margin-top: 6px; font-size: 0.82rem; font-weight: 700; color: #7dd3fc; }
 
-.sb-row.rank-3 {
-  border-color: rgba(217, 119, 6, 0.42);
-}
+/* ---------- 14. Bố cục ---------- */
+.arena-layout { grid-template-columns: minmax(0, 1fr) 330px; }
+.arena-main { min-width: 0; }
 
-.sb-row.eliminated {
-  border-color: rgba(248, 113, 113, 0.35);
-}
-
-/* ---------------------------------------------------------
-   12. EMOJI
-   --------------------------------------------------------- */
-
-.emoji-dock {
-  background-color: rgba(11, 17, 32, 0.72);
-  border-color: rgba(43, 58, 92, 0.8);
-
-  backdrop-filter: blur(6px);
-}
-
-.emoji-btn {
-  background-color: rgba(36, 50, 77, 0.85);
-  border-color: rgba(100, 116, 139, 0.45);
-}
-
-.emoji-btn:hover {
-  border-color: rgba(56, 189, 248, 0.55);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
-}
-
-/* ---------------------------------------------------------
-   13. TABLES
-   --------------------------------------------------------- */
-
-table {
-  border-collapse: collapse;
-}
-
-th {
-  color: #94a3b8;
-}
-
-td {
-  border-bottom: 1px solid rgba(38, 53, 82, 0.9);
-}
-
-tbody tr:hover {
-  background-color: rgba(56, 189, 248, 0.05);
-}
-
-/* ---------------------------------------------------------
-   14. MOBILE SAFETY
-   --------------------------------------------------------- */
-
-@media (max-width: 639px) {
-  header {
-    padding: 12px 14px;
-  }
-
-  .card {
-    backdrop-filter: blur(6px);
-  }
-
-  .gacha-box::after {
-    display: none;
-  }
-
-  .btn::after,
-  button::after {
-    display: none;
-  }
-
-  #adminRoomCode {
-    font-size: 1.5rem;
-    letter-spacing: 3px;
+@media (min-width: 961px) {
+  .side-board {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
   }
 }
 
-/* ---------------------------------------------------------
-   15. ACCESSIBILITY
-   --------------------------------------------------------- */
+@media (max-width: 960px) {
+  .arena-layout { grid-template-columns: minmax(0, 1fr); }
+}
 
+@media (max-width: 640px) {
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .grid-2.tight { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  header { padding: 10px 14px; }
+  .container { padding: 0 12px; }
+  .card { padding: 14px; }
+}
+
+/* ---------- 15. Giảm hiệu ứng nặng trên máy yếu / người dùng giảm chuyển động ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .card,
-  .btn,
-  button,
-  .option-btn,
-  .timer-pill,
-  .gacha-box,
-  .sb-row,
-  .emoji-btn {
-    transition: none !important;
-    animation: none !important;
-  }
-
-  .btn::after,
-  button::after,
-  .gacha-box::after {
-    display: none !important;
-  }
+  button:hover:not(:disabled),
+  button:active:not(:disabled),
+  .option-btn:hover:not(:disabled) { transform: none; }
 }
+
+/* ---------- 16. Thanh người dùng trên header ---------- */
+.user-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.header-avatar { width: 28px; height: 28px; }
+.user-name { font-weight: 600; font-size: 0.92rem; }
+
+/* ---------- 17. Màn hình đăng nhập ---------- */
+.auth-card { max-width: 500px; margin: 28px auto; }
+.auth-card .hint { margin: 12px 0 0; font-size: 0.83rem; color: var(--muted); line-height: 1.6; }

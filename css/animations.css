@@ -1,592 +1,113 @@
 /* =========================================================
-   animations.css
-   Thư viện animation dùng chung cho GameVV.
+   animations.css — Hệ chuyển động của GameVV (theo skill web-animation)
 
-   Nguyên tắc:
-   - Chỉ dùng transform / opacity / filter để nhẹ máy.
-   - Không animation vô hạn ngoài timer, loading, ambient nhẹ.
-   - Không đổi ID/class mà JavaScript đang sử dụng.
-   - Tôn trọng prefers-reduced-motion.
+   Thứ tự ưu tiên: UX → rõ ràng → accessibility → hiệu năng → trang trí.
+   - Chỉ animate transform / opacity.
+   - Không dùng `transition: all`; không `will-change` đại trà.
+   - Animation vô hạn chỉ cho đồng hồ khẩn cấp (có ý nghĩa).
+   - Chuyển động theo hành động của người chơi được làm bằng Web Animations API
+     trong js/ui/fx.js (đổi hạng, +/- chỉ số, bong bóng emoji).
    ========================================================= */
 
-/* ---------------------------------------------------------
-   1. MOTION TOKENS
-   --------------------------------------------------------- */
-
-:root {
-  --anim-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --anim-normal: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --anim-slow: 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  --anim-distance-sm: 6px;
-  --anim-distance-md: 12px;
-  --anim-distance-lg: 20px;
-}
-
-/* ---------------------------------------------------------
-   2. SCREEN TRANSITION
-   Dùng cho auth / admin / guest / leaderboard.
-   --------------------------------------------------------- */
-
+/* 1. Chuyển màn hình: chỉ chạy khi màn đó vừa hiện ra */
 #authScreen,
 #adminScreen,
 #guestScreen,
 #leaderboardScreen {
-  animation: gv-screen-in var(--anim-normal) both;
+  animation: gv-screen-in var(--dur-2) var(--ease-out) both;
 }
 
 @keyframes gv-screen-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--anim-distance-md));
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 
-.gv-screen-out {
-  animation: gv-screen-out var(--anim-fast) both;
-}
-
-@keyframes gv-screen-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(calc(var(--anim-distance-md) * -1));
-  }
-}
-
-/* ---------------------------------------------------------
-   3. CARD ENTRANCE
-   --------------------------------------------------------- */
-
-.card {
-  animation: gv-card-in var(--anim-normal) both;
-}
-
-@keyframes gv-card-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--anim-distance-sm)) scale(0.985);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.gv-card-pop {
-  animation: gv-card-pop var(--anim-normal) both;
-}
-
-@keyframes gv-card-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-
-  60% {
-    opacity: 1;
-    transform: scale(1.02);
-  }
-
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* ---------------------------------------------------------
-   4. BUTTON / INTERACTION
-   --------------------------------------------------------- */
-
-.btn {
+/* 2. Nút & lựa chọn: phản hồi chạm/nhấn */
+button {
   transition:
-    transform var(--anim-fast),
-    filter var(--anim-fast),
-    box-shadow var(--anim-fast);
+    transform var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out),
+    filter var(--dur-1) var(--ease-out),
+    opacity var(--dur-1) var(--ease-out);
 }
 
-.btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  filter: brightness(1.08);
-}
+.option-btn:hover:not(:disabled) { transform: translateX(3px); }
+.option-btn:active:not(:disabled) { transform: scale(0.985); }
 
-.btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
-}
-
-.btn:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.btn-success,
-.btn-purple,
-.btn-cyan,
-.btn-warning,
-.btn-danger {
-  animation: none;
-}
-
-/* ---------------------------------------------------------
-   5. OPTION BUTTON
-   --------------------------------------------------------- */
-
-.option-btn {
-  transition:
-    transform var(--anim-fast),
-    border-color var(--anim-fast),
-    background-color var(--anim-fast),
-    box-shadow var(--anim-fast);
-}
-
-.option-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-
-.option-btn:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.option-btn.selected {
-  animation: gv-option-selected var(--anim-normal) both;
-}
-
-@keyframes gv-option-selected {
-  0% {
-    transform: scale(1);
-  }
-
-  45% {
-    transform: scale(1.02);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* ---------------------------------------------------------
-   6. TIMER
-   --------------------------------------------------------- */
-
+/* 3. Đồng hồ: chỉ đập nhịp khi sắp hết giờ (≤ 5 giây) */
 .timer-pill {
-  transition:
-    color var(--anim-fast),
-    background-color var(--anim-fast),
-    border-color var(--anim-fast);
+  transition: color var(--dur-1), background-color var(--dur-1), border-color var(--dur-1);
 }
 
 .timer-pill.urgent {
-  animation: gv-timer-urgent 800ms ease-in-out infinite;
+  animation: gv-urgent 800ms ease-in-out infinite;
 }
 
-@keyframes gv-timer-urgent {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.06);
-  }
+@keyframes gv-urgent {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
 }
 
-/* ---------------------------------------------------------
-   7. PROGRESS / STAT BAR
-   --------------------------------------------------------- */
-
+/* 4. Chỉ số: thanh co giãn bằng transform, không đổi layout */
 .progress-fill {
-  transition:
-    width var(--anim-slow),
-    background-color var(--anim-slow);
+  width: 100%;
+  transform-origin: left center;
+  transition: transform var(--dur-3) var(--ease-out), background-color var(--dur-3) var(--ease-out);
 }
 
-.progress-fill.gv-stat-up {
-  animation: gv-stat-up 650ms ease-out both;
-}
-
-@keyframes gv-stat-up {
-  0% {
-    filter: brightness(1);
-  }
-
-  35% {
-    filter: brightness(1.45);
-  }
-
-  100% {
-    filter: brightness(1);
-  }
-}
-
-.progress-fill.gv-stat-down {
-  animation: gv-stat-down 650ms ease-out both;
-}
-
-@keyframes gv-stat-down {
-  0% {
-    filter: brightness(1);
-  }
-
-  35% {
-    filter: brightness(0.7);
-  }
-
-  100% {
-    filter: brightness(1);
-  }
-}
-
-/* ---------------------------------------------------------
-   8. GACHA
-   --------------------------------------------------------- */
-
-.gacha-box {
-  animation: gv-gacha-enter var(--anim-slow) both;
-}
-
-@keyframes gv-gacha-enter {
-  0% {
-    opacity: 0;
-    transform: translateY(var(--anim-distance-md)) scale(0.94);
-    filter: blur(4px);
-  }
-
-  60% {
-    opacity: 1;
-    transform: translateY(0) scale(1.02);
-    filter: blur(0);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-}
-
-.gacha-box.gv-gacha-reveal {
-  animation: gv-gacha-reveal 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
-}
-
-@keyframes gv-gacha-reveal {
-  0% {
-    opacity: 0;
-    transform: scale(0.82) rotate(-4deg);
-    filter: brightness(1.5) blur(6px);
-  }
-
-  45% {
-    opacity: 1;
-    transform: scale(1.06) rotate(1deg);
-    filter: brightness(1.2) blur(0);
-  }
-
-  70% {
-    transform: scale(0.99) rotate(-0.5deg);
-  }
-
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0);
-    filter: brightness(1) blur(0);
-  }
-}
-
-.gacha-type-tag {
-  animation: gv-tag-in var(--anim-normal) both;
-}
-
-@keyframes gv-tag-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* ---------------------------------------------------------
-   9. LEADERBOARD / RANK UP
-   --------------------------------------------------------- */
-
-.sb-row {
-  animation: gv-row-in var(--anim-normal) both;
-}
-
-@keyframes gv-row-in {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.sb-row.rank-1 {
-  animation: gv-rank-glow 2.4s ease-in-out infinite;
-}
-
-@keyframes gv-rank-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 rgba(251, 191, 36, 0);
-  }
-
-  50% {
-    box-shadow: 0 0 18px rgba(251, 191, 36, 0.18);
-  }
-}
-
-.gv-rank-up {
-  animation: gv-rank-up 700ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
-}
-
-@keyframes gv-rank-up {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-
-  35% {
-    transform: translateY(-6px) scale(1.04);
-  }
-
-  65% {
-    transform: translateY(2px) scale(0.99);
-  }
-
-  100% {
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* ---------------------------------------------------------
-   10. TOAST / NOTIFICATION
-   --------------------------------------------------------- */
-
-.gv-toast {
-  animation: gv-toast-in var(--anim-normal) both;
-}
-
-@keyframes gv-toast-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 14px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-
-.gv-toast.gv-toast-out {
-  animation: gv-toast-out var(--anim-fast) both;
-}
-
-@keyframes gv-toast-out {
-  from {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-
-  to {
-    opacity: 0;
-    transform: translate(-50%, 12px);
-  }
-}
-
-/* ---------------------------------------------------------
-   11. LOADING
-   --------------------------------------------------------- */
-
-.gv-loading {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gv-loading-dot {
-  width: 7px;
-  height: 7px;
-
-  background-color: var(--primary);
-  border-radius: 50%;
-
-  animation: gv-loading-dot 900ms ease-in-out infinite;
-}
-
-.gv-loading-dot:nth-child(2) {
-  animation-delay: 120ms;
-}
-
-.gv-loading-dot:nth-child(3) {
-  animation-delay: 240ms;
-}
-
-@keyframes gv-loading-dot {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-
-  50% {
-    opacity: 1;
-    transform: translateY(-4px);
-  }
-}
-
-.gv-spinner {
-  width: 22px;
-  height: 22px;
-
-  border: 2px solid rgba(56, 189, 248, 0.25);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-
-  animation: gv-spin 800ms linear infinite;
-}
-
-@keyframes gv-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ---------------------------------------------------------
-   12. REWARD / WIN SCREEN
-   --------------------------------------------------------- */
-
-.gv-reward-card {
-  animation: gv-reward-in var(--anim-slow) both;
-}
-
-@keyframes gv-reward-in {
-  0% {
-    opacity: 0;
-    transform: translateY(var(--anim-distance-lg)) scale(0.92);
-  }
-
-  65% {
-    opacity: 1;
-    transform: translateY(0) scale(1.03);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.gv-celebrate {
-  animation: gv-celebrate 900ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
-}
-
-@keyframes gv-celebrate {
-  0% {
-    transform: scale(1);
-  }
-
-  30% {
-    transform: scale(1.05);
-  }
-
-  55% {
-    transform: scale(0.99);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* ---------------------------------------------------------
-   13. AMBIENT BACKGROUND
-   Rất nhẹ, chỉ dùng opacity — không gây giật.
-   --------------------------------------------------------- */
-
-.gv-ambient-orb {
-  position: fixed;
-  z-index: -1;
-
-  width: 420px;
-  height: 420px;
-
-  border-radius: 50%;
-  filter: blur(90px);
-
-  opacity: 0.16;
+.stat-delta {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-weight: 800;
+  font-size: 0.85rem;
   pointer-events: none;
-
-  animation: gv-ambient-float 18s ease-in-out infinite;
 }
 
-.gv-ambient-orb.cyan {
-  top: -120px;
-  left: -100px;
-
-  background-color: rgba(56, 189, 248, 0.5);
+/* 5. Thẻ Gacha: hiện ra khi vừa có thẻ */
+.gacha-box {
+  animation: gv-reveal 420ms var(--ease-out) both;
 }
 
-.gv-ambient-orb.purple {
-  right: -140px;
-  bottom: -160px;
-
-  background-color: rgba(168, 85, 247, 0.45);
-
-  animation-delay: -6s;
+@keyframes gv-reveal {
+  0% { opacity: 0; transform: translateY(10px) scale(0.95); }
+  60% { opacity: 1; transform: translateY(0) scale(1.015); }
+  100% { opacity: 1; transform: none; }
 }
 
-@keyframes gv-ambient-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(0, -28px, 0) scale(1.06);
-  }
+/* 6. Đường đua: người chạy di chuyển mượt khi sang câu mới */
+.race-runner {
+  transition: transform 700ms var(--ease-out);
 }
 
-/* ---------------------------------------------------------
-   14. MOBILE SAFETY
-   --------------------------------------------------------- */
+.race-fill {
+  transition: transform 700ms var(--ease-out);
+}
 
+/* 7. Biểu đồ bình chọn (tăng trưởng thanh do JS điều khiển bằng WAAPI) */
+.bar-fill {
+  transform-origin: left center;
+}
+
+/* 8. Hồi chiêu emoji: thanh chạy hết thời gian chờ */
+@keyframes gv-cooldown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* 9. Thiết bị nhỏ: giảm quãng đường chuyển động */
 @media (max-width: 639px) {
-  .gv-ambient-orb {
-    display: none;
-  }
-
-  .card {
-    animation-duration: var(--anim-fast);
-  }
-
-  .gacha-box.gv-gacha-reveal {
-    animation-duration: 500ms;
+  @keyframes gv-screen-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
   }
 }
 
-/* ---------------------------------------------------------
-   15. ACCESSIBILITY
-   --------------------------------------------------------- */
-
+/* 10. Giảm chuyển động (accessibility)
+   Chuyển động chỉ là trang trí; thông tin (điểm, trạng thái, bong bóng emoji)
+   vẫn hiện đầy đủ — bong bóng emoji được JS xử lý riêng (xem js/ui/emoji.js). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -594,13 +115,8 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 
-  .timer-pill.urgent,
-  .sb-row.rank-1,
-  .gv-loading-dot,
-  .gv-spinner,
-  .gv-ambient-orb {
-    animation: none !important;
-  }
+  .timer-pill.urgent { animation: none !important; }
 }

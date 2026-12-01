@@ -3,47 +3,67 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>&Dstrok;ường &Dstrok;ua Tương Lai - H&agrave;nh Tr&igrave;nh Tuổi Trẻ</title>
-<!-- PeerJS: giữ nguyên, không đổi phiên bản -->
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<!-- Design tokens: load trước tất cả CSS -->
-<link href="css/variables.css" rel="stylesheet"/>
-<!-- CSS lift-and-shift gốc -->
+<meta content="#0c1326" name="theme-color"/>
+<title>Đường Đua Tương Lai - Hành Trình Tuổi Trẻ</title>
+
+<!-- PeerJS: giữ nguyên phiên bản, nạp defer để không chặn hiển thị -->
+<script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<!-- Favicon nhúng sẵn: không còn lỗi 404 favicon.ico -->
+<link href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c1326'/%3E%3Cpath d='M12 20l10 26 10-18 10 18 10-26' fill='none' stroke='%2338bdf8' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" rel="icon"/>
+
+<!-- Chữ: Be Vietnam Pro (thiết kế cho tiếng Việt), có font hệ thống dự phòng -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+<!-- Icon thống nhất: Font Awesome -->
+<link crossorigin="anonymous" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" referrerpolicy="no-referrer" rel="stylesheet"/>
+
+<!-- CSS gốc (giữ nguyên, nạp trước) -->
 <link href="css/base.css" rel="stylesheet"/>
 <link href="css/layout.css" rel="stylesheet"/>
 <link href="css/components.css" rel="stylesheet"/>
 <link href="css/features.css" rel="stylesheet"/>
+
+<!-- Lớp nâng cấp: tokens → chuyển động → giao diện thống nhất → từng màn hình -->
+<link href="css/variables.css" rel="stylesheet"/>
 <link href="css/animations.css" rel="stylesheet"/>
-<!-- Font Awesome -->
-<link crossorigin="anonymous" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" referrerpolicy="no-referrer" rel="stylesheet"/>
-<!-- UI/UX lift: luôn load sau cùng, chỉ nâng giao diện -->
 <link href="css/polish.css" rel="stylesheet"/>
+<link href="css/emoji.css" rel="stylesheet"/>
+<link href="css/guest.css" rel="stylesheet"/>
+<link href="css/admin.css" rel="stylesheet"/>
+<link href="css/leaderboard.css" rel="stylesheet"/>
 <link href="css/celebration.css" rel="stylesheet"/>
 </head>
 <body>
 <header>
-<h1>🚀 &Dstrok;ƯỜNG &Dstrok;UA TƯƠNG LAI (16 &rarr; 30 TUỔI)</h1>
-<div class="hidden" id="userBar" style="display: flex; align-items: center; gap: 8px;">
-<span class="badge badge-offline" id="connStatusBadge">Chưa kết nối</span>
-<span class="badge" id="userBadge"></span>
-<img alt="" class="avatar-img" id="headerAvatar" src="" style="width:28px;height:28px;"/>
-<span id="userDisplay" style="font-weight: 600; font-size: 0.92rem;"></span>
-<button class="btn-outline btn-sm" onclick="logout()">Tho&aacute;t</button>
-</div>
+  <h1><i class="fa-solid fa-rocket gv-ico" aria-hidden="true"></i>ĐƯỜNG ĐUA TƯƠNG LAI (16 → 30 TUỔI)</h1>
+  <div class="user-bar hidden" id="userBar">
+    <span class="badge badge-offline" id="connStatusBadge"><span class="status-dot" aria-hidden="true"></span>Chưa kết nối</span>
+    <span class="badge" id="userBadge"></span>
+    <img alt="" class="avatar-img header-avatar" id="headerAvatar"/>
+    <span class="user-name" id="userDisplay"></span>
+    <button class="btn-outline btn-sm" onclick="logout()" type="button"><i class="fa-solid fa-right-from-bracket gv-ico" aria-hidden="true"></i>Thoát</button>
+  </div>
 </header>
-<!-- Vùng bong bóng Emoji bay kiểu Messenger -->
-<div class="floating-stage" id="floatingStage"></div>
-<div class="container">
-<!-- ==================== MÀN HÌNH 1: LOGIN / TẠO GUEST ==================== -->
-<div aria-busy="true" data-view-slot="auth"></div>
-<!-- ==================== MÀN HÌNH 2: ADMIN (QUẢN TRÒ) ==================== -->
-<div aria-busy="true" data-view-slot="admin"></div>
-<!-- ==================== MÀN HÌNH 3: GUEST (NGƯỜI CHƠI) ==================== -->
-<div aria-busy="true" data-view-slot="guest"></div>
-<!-- ==================== MÀN HÌNH 4: TỔNG KẾT & TRAO DANH HIỆU ==================== -->
-<div aria-busy="true" data-view-slot="leaderboard"></div>
-</div>
 
+<!-- Vùng bong bóng emoji bay kiểu Messenger -->
+<div aria-hidden="true" class="floating-stage" id="floatingStage"></div>
 
-<script src="js/bootstrap.js" type="module"></script></body>
+<noscript><p style="padding:16px;text-align:center">Cần bật JavaScript để chơi GameVV.</p></noscript>
+
+<main class="container">
+  <!-- Màn hình 1: đăng nhập / tạo Guest -->
+  <div aria-busy="true" data-view-slot="auth"></div>
+  <!-- Màn hình 2: Admin (quản trò) -->
+  <div aria-busy="true" data-view-slot="admin"></div>
+  <!-- Màn hình 3: Guest (người chơi) -->
+  <div aria-busy="true" data-view-slot="guest"></div>
+  <!-- Màn hình 4: tổng kết & trao danh hiệu -->
+  <div aria-busy="true" data-view-slot="leaderboard"></div>
+</main>
+
+<script src="js/bootstrap.js" type="module"></script>
+</body>
 </html>

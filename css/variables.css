@@ -1,28 +1,65 @@
+/* =========================================================
+   variables.css — Design tokens thống nhất (nguồn sự thật duy nhất)
+   Nạp SAU base.css để các biến cũ (--bg, --card, --primary...) cùng nhận giá trị mới.
+
+   Hướng thiết kế: "đường đua đêm" — nền xanh mực, vạch làn màu trời,
+   điểm nhấn hổ phách cho phần thưởng. Một khoảnh khắc đáng nhớ duy nhất:
+   đường đua 16 → 30 tuổi ở màn hình Guest; mọi thứ còn lại giữ yên tĩnh.
+   ========================================================= */
 :root {
-  /* Backgrounds */
-  --bg-deep: #070b16;
-  --bg: #0c1224;
-  --card: rgba(22, 30, 52, 0.85);
-  --card-solid: #151e34;
-  --card-hover: #1c2744;
-  
-  /* Accents – năng động nhưng không chói */
-  --primary: #22d3ee;          /* cyan năng lượng */
-  --primary-glow: rgba(34, 211, 238, 0.35);
-  --accent: #f472b6;           /* pink highlight / thưởng */
-  --accent-glow: rgba(244, 114, 182, 0.3);
-  --purple: #a78bfa;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  
-  /* Text */
+  color-scheme: dark;
+
+  /* Bề mặt */
+  --ink-950: #070b18;
+  --ink-900: #0c1326;
+  --ink-800: #121b33;
+  --ink-700: #1b2745;
+  --ink-600: #2a3a5f;
+
+  /* Màu ngữ nghĩa */
+  --sky: #38bdf8;       /* làn đường, liên kết, nhấn chính */
+  --mint: #34d399;      /* tốt, thành công */
+  --amber: #fbbf24;     /* cảnh báo, phần thưởng */
+  --coral: #f87171;     /* nguy hiểm */
+  --violet: #a78bfa;    /* Gacha, Quản trò */
+
+  /* Tên biến cũ (base.css) → map về token */
+  --bg: var(--ink-950);
+  --card: var(--ink-800);
+  --card-light: var(--ink-700);
   --text: #f1f5f9;
-  --muted: #94a3b8;
-  --dim: #64748b;
-  
-  /* Borders & effects */
-  --border: rgba(148, 163, 184, 0.15);
-  --glow-cyan: 0 0 20px rgba(34, 211, 238, 0.25);
-  --glow-pink: 0 0 18px rgba(244, 114, 182, 0.25);
+  --muted: #9aa8c0;
+  --dim: #6b7a99;
+  --primary: #2563eb;          /* nền nút: chữ trắng đạt tương phản AA */
+  --primary-hover: #1d4ed8;
+  --success: var(--mint);
+  --warning: var(--amber);
+  --danger: var(--coral);
+  --purple: var(--violet);
+  --cyan: #22d3ee;
+  --gold: var(--amber);
+
+  /* Đường viền */
+  --line: rgba(148, 163, 184, 0.16);
+  --line-strong: rgba(56, 189, 248, 0.42);
+
+  /* Bo góc: 3 mức, dùng đúng vai trò */
+  --r-ctl: 10px;   /* nút, ô nhập */
+  --r-row: 12px;   /* hàng, ô nhỏ */
+  --r-panel: 16px; /* khung lớn */
+  --r-pill: 999px;
+
+  /* Chữ */
+  --font-ui: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-emoji: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', sans-serif;
+
+  /* Bóng */
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 28px rgba(2, 6, 23, 0.38);
+  --shadow-2: 0 18px 44px rgba(2, 6, 23, 0.5);
+
+  /* Chuyển động */
+  --dur-1: 140ms;
+  --dur-2: 220ms;
+  --dur-3: 380ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

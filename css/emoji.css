@@ -1,0 +1,86 @@
+/* =========================================================
+   emoji.css — Thanh "Cà khịa" và bong bóng emoji
+   Một cách hiển thị duy nhất cho mọi nơi: ký tự emoji dùng bộ font emoji riêng
+   (--font-emoji), cùng kích thước, không phụ thuộc file .webp.
+   ========================================================= */
+
+.gv-emoji--lg { font-size: 1.35rem; }
+.gv-emoji-img { width: 26px; height: 26px; object-fit: contain; }
+
+.emoji-dock {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 12px;
+  padding: 6px 14px 8px;
+  background: var(--ink-800);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+
+.dock-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.emoji-row { display: flex; gap: 6px; }
+
+.emoji-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--ink-700);
+  background-image: none;
+  border: 1px solid var(--ink-600);
+  box-shadow: none;
+}
+
+.emoji-btn:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.1);
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+.emoji-btn:active:not(:disabled) { transform: scale(0.92); }
+
+/* Hồi chiêu: mờ nút + thanh chạy dưới đáy để người chơi biết vì sao chưa gửi được */
+.emoji-dock.is-cooling .emoji-btn { opacity: 0.45; cursor: not-allowed; }
+
+.emoji-dock.is-cooling::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--sky);
+  transform-origin: left center;
+  animation: gv-cooldown var(--cool-ms, 2500ms) linear forwards;
+}
+
+@media (pointer: coarse) {
+  .emoji-btn { width: 44px; height: 44px; min-height: 44px; }
+}
+
+/* Bong bóng bay: chuyển động do js/ui/emoji.js điều khiển (Web Animations API) */
+.floating-stage { z-index: 999; }
+
+.msg-bubble {
+  animation: none;
+  backdrop-filter: none;
+  background: rgba(18, 27, 51, 0.96);
+  border: 1px solid var(--ink-600);
+  white-space: nowrap;
+}
+
+.msg-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
