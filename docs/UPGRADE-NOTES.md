@@ -10,6 +10,8 @@
 - Bong bóng emoji kết thúc ở `opacity: 0`; khi hệ điều hành bật *giảm chuyển động* (Windows tắt "Animation effects"), animation rút xuống ~0 ms nên **bong bóng không bao giờ hiện**. Nay chế độ giảm chuyển động hiển thị bong bóng đứng yên ~2 giây.
 - Người gửi thấy bong bóng **hai lần** (tự hiện + Admin gửi lại) → Admin không gửi lại cho chính người gửi.
 - Bấm trong lúc hồi chiêu 2,5 giây bị bỏ qua im lặng → có thanh hồi chiêu và nút mờ.
+- **Giới hạn emoji theo từng người** (js/ui/emoji.js → `createEmojiLimiter`): mỗi người chơi tối đa 5 bong bóng / 10 giây (cách nhau ~2 giây), kể cả spam. Guest tự giới hạn khi gửi, Host kiểm tra lại theo `username` (không theo kết nối) nên đội này bấm không chặn đội kia và đổi kết nối không lách được. Hằng số chỉnh ở đầu `emoji.js`: `EMOJI_COOLDOWN_MS`, `EMOJI_WINDOW_MS`, `EMOJI_MAX_PER_WINDOW`.
+- Bong bóng trước đây dồn vào dải 80px nên bong bóng của nhiều đội đè lên nhau; nay rải ra toàn bề rộng vùng bay (3 làn xoay vòng), tối đa 24 bong bóng cùng lúc (trước là 10).
 - Admin chưa có thanh emoji → đã thêm.
 - Tên người gửi chèn thẳng vào HTML (XSS) → dùng DOM API.
 - Ký tự emoji trong văn bản game được bọc bằng bộ font emoji riêng; icon giao diện đổi sang Font Awesome (1 hệ icon duy nhất).

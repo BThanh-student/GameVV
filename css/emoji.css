@@ -61,7 +61,7 @@
   height: 3px;
   background: var(--sky);
   transform-origin: left center;
-  animation: gv-cooldown var(--cool-ms, 2500ms) linear forwards;
+  animation: gv-cooldown var(--cool-ms, 2000ms) linear forwards;
 }
 
 @media (pointer: coarse) {

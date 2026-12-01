@@ -20,7 +20,9 @@ import {
 } from './ui/safe.js';
 import { icon, richText } from './ui/icons.js';
 import {
-  EMOJI_COOLDOWN_MS, isEmojiId, renderEmojiDock, startEmojiCooldown,
+  EMOJI_COOLDOWN_MS, EMOJI_WINDOW_MS, EMOJI_MAX_PER_WINDOW,
+  EMOJI_HOST_GAP_MS, createEmojiLimiter,
+  isEmojiId, renderEmojiDock, startEmojiCooldown,
   spawnEmojiBubble as drawEmojiBubble
 } from './ui/emoji.js';
 import {
@@ -59,22 +61,47 @@ const SESSION_KEY = 'currentUser_v2';
 const STAT_KEYS = ['study', 'health', 'finance', 'character'];
 const PEER_MISSING = 'Không tải được thư viện PeerJS (CDN). Kiểm tra mạng rồi tải lại trang.';
 
-// ==================== ĐỊNH NGHĨA 12 THẺ CƠ HỘI & KHÍ VẬN ====================
+// ==================== ĐỊNH NGHĨA 32 THẺ CƠ HỘI & KHÍ VẬN ====================
 const CARD_CATALOG = [
-  // 6 Thẻ Cơ Hội
+  // 6 Thẻ Cơ Hội gốc
   { id: 'hoc_bong', deck: 'Cơ Hội', name: 'Học Bổng', tier: 'buff', needsTarget: false, desc: 'Nỗ lực được đền đáp: +20 Học tập, +15 Tài chính.' },
   { id: 'dai_ma_khien', deck: 'Cơ Hội', name: 'Đại Ma Khiên', tier: 'buff', needsTarget: false, desc: 'Nhận 1 khiên chắn: Chặn/Phản 1 hiệu ứng xấu nhắm vào bạn.' },
   { id: 'nhan_doi', deck: 'Cơ Hội', name: 'Nhân Đôi', tier: 'sprint', needsTarget: false, desc: 'Nhận hiệu ứng x2 toàn bộ điểm cộng ở lượt kế tiếp.' },
   { id: 'quy_nhan', deck: 'Cơ Hội', name: 'Quý Nhân Phù Trợ', tier: 'power', needsTarget: true, desc: 'Hút +25 điểm từ chỉ số cao nhất của 1 đối thủ bạn chọn (đối thủ -25).' },
   { id: 'tay_tat_bac_dong', deck: 'Cơ Hội', name: 'Tay Tất Bạc Đồng', tier: 'power', needsTarget: true, allowSelf: true, desc: 'Random +50 hoặc -50 gán cho đội mình hoặc đối thủ ở lượt sau! (Đúng: +50 hoặc -20; Sai: -50).' },
   { id: 'viec_nhe_luong_cao', deck: 'Cơ Hội', name: 'Việc Nhẹ Lương Cao', tier: 'trap', needsTarget: false, desc: 'Bẫy lừa đảo đa cấp: -25 Tài chính, -10 Nhân cách (Bị chặn nếu có Đại Ma Khiên).' },
-  // 6 Thẻ Khí Vận
+
+  // 6 Thẻ Khí Vận gốc
   { id: 'loc_troi_ban', deck: 'Khí Vận', name: 'Lộc Trời Ban', tier: 'sprint', needsTarget: false, desc: 'May mắn rực rỡ: +15 điểm cho cả 4 chỉ số!' },
   { id: 'lat_mat', deck: 'Khí Vận', name: 'Lật Mặt', tier: 'chaos', needsTarget: true, desc: 'Hoán đổi toàn bộ 4 chỉ số với 1 đối thủ bạn chọn (Bị chặn bởi Đại Ma Khiên).' },
   { id: 'vap_co', deck: 'Khí Vận', name: 'Vấp Cỏ', tier: 'trap', needsTarget: false, desc: 'Sơ suất nhỏ: Giảm 50% số điểm cộng nhận được ở lượt sau (Chặn bởi Khiên).' },
   { id: 'dinh_drama', deck: 'Khí Vận', name: 'Dính Drama', tier: 'trap', needsTarget: false, desc: 'Vạ lây mạng xã hội: -10 Tài chính, -20 Nhân cách (Chặn bởi Khiên).' },
   { id: 'thai_tu_cam', deck: 'Khí Vận', name: 'Thái Tử Campuchia', tier: 'power', needsTarget: true, desc: 'Đóng băng 1 đối thủ ở lượt kế tiếp: Điểm cộng và điểm trừ đều bị vô hiệu hóa!' },
-  { id: 'lo_den', deck: 'Khí Vận', name: 'Lỗ Đen', tier: 'blackhole', needsTarget: false, desc: 'Hố đen vũ trụ: Đưa TẤT CẢ đội đang sống về điểm gốc 100-100-100-100, xóa mọi hiệu ứng (Không thể ngăn cản)!' }
+  { id: 'lo_den', deck: 'Khí Vận', name: 'Lỗ Đen', tier: 'blackhole', needsTarget: false, desc: 'Hố đen vũ trụ: Đưa TẤT CẢ đội đang sống về điểm gốc 100-100-100-100, xóa mọi hiệu ứng (Không thể ngăn cản)!' },
+
+  // 12 Thẻ Cơ Hội mới
+  { id: 'sao_ke', deck: 'Cơ Hội', name: 'Sao Kê', tier: 'power', needsTarget: true, desc: 'Xem toàn bộ 4 chỉ số của 1 đối thủ và nhận +10 Học tập.' },
+  { id: 'hop_dong_ma', deck: 'Cơ Hội', name: 'Hợp Đồng Ma', tier: 'power', needsTarget: true, desc: 'Bạn +20 Tài chính; đối thủ -15 Tài chính, -10 Nhân cách (Chặn bởi Khiên).' },
+  { id: 'pha_giap', deck: 'Cơ Hội', name: 'Phá Giáp', tier: 'power', needsTarget: true, desc: 'Phá 1 lớp Đại Ma Khiên của đối thủ. Nếu không có khiên: -15 Sức khỏe (Không thể chặn).' },
+  { id: 'danh_cap_y_tuong', deck: 'Cơ Hội', name: 'Đánh Cắp Ý Tưởng', tier: 'power', needsTarget: true, desc: 'Hút 20 Học tập từ đối thủ về đội mình (Chặn bởi Khiên).' },
+  { id: 'vay_nang_lai', deck: 'Cơ Hội', name: 'Vay Nặng Lãi', tier: 'sprint', needsTarget: false, desc: 'Nhận ngay +35 Tài chính, nhưng phải trả 20 Tài chính ở lượt kế tiếp.' },
+  { id: 'vua_lua_loc', deck: 'Cơ Hội', name: 'Vua Lừa Lọc', tier: 'power', needsTarget: true, desc: 'Đánh cắp ngẫu nhiên 15 điểm ở một chỉ số của đối thủ (Chặn bởi Khiên).' },
+  { id: 'sieu_du_bi', deck: 'Cơ Hội', name: 'Siêu Dự Bị', tier: 'buff', needsTarget: false, desc: 'Hồi phục +25 điểm cho chỉ số thấp nhất của bản thân.' },
+  { id: 'tien_dao', deck: 'Cơ Hội', name: 'Tiền Đạo', tier: 'buff', needsTarget: false, desc: 'Khắc phục điểm yếu: +20 Sức khỏe, +10 Nhân cách.' },
+  { id: 'kiyotaka', deck: 'Cơ Hội', name: 'Kiyotaka Ayanokouji', tier: 'power', needsTarget: true, desc: 'Vô hiệu hóa 1 hiệu ứng có lợi của đối thủ và nhận +15 Học tập (Không thể chặn).' },
+  { id: 'hao_quang', deck: 'Cơ Hội', name: 'Hào Quang Nhân Vật Chính', tier: 'buff', needsTarget: false, desc: 'Nhận 1 Đại Ma Khiên và hiệu ứng Nhân Đôi.' },
+  { id: 'he_thong', deck: 'Cơ Hội', name: 'Hệ Thống', tier: 'buff', needsTarget: false, desc: '+10 điểm cho cả 4 chỉ số, cộng thêm +15 vào chỉ số thấp nhất.' },
+  { id: 'tong_tai', deck: 'Cơ Hội', name: 'Tổng Tài', tier: 'buff', needsTarget: false, desc: '+35 Tài chính, +10 Nhân cách.' },
+
+  // 8 Thẻ Khí Vận mới
+  { id: 'bao_gia', deck: 'Khí Vận', name: 'Bão Giá', tier: 'trap', needsTarget: false, desc: 'Biến động thị trường: -25 Tài chính, -5 Sức khỏe (Chặn bởi Khiên).' },
+  { id: 'sao_ke_do', deck: 'Khí Vận', name: 'Sao Kê Đỏ', tier: 'power', needsTarget: true, desc: 'Đối thủ -25 Tài chính, bạn nhận +15 Tài chính (Chặn bởi Khiên).' },
+  { id: 'nghiep_quat', deck: 'Khí Vận', name: 'Nghiệp Quật', tier: 'power', needsTarget: true, desc: 'Đối thủ mất 15 Nhân cách và 15 điểm ở chỉ số cao nhất (Chặn bởi Khiên).' },
+  { id: 'tam_tai', deck: 'Khí Vận', name: 'Tam Tai', tier: 'trap', needsTarget: false, desc: 'Ngẫu nhiên 3 chỉ số của bản thân bị trừ 10 điểm (Chặn bởi Khiên).' },
+  { id: 'dao_chieu', deck: 'Khí Vận', name: 'Đảo Chiều', tier: 'buff', needsTarget: false, desc: 'Xóa hiệu ứng bất lợi đang có và nhận thêm 1 lớp khiên.' },
+  { id: 'nhat_thuc', deck: 'Khí Vận', name: 'Nhật Thực', tier: 'power', needsTarget: true, desc: 'Đóng băng 1 đối thủ ở lượt kế tiếp (Chặn bởi Khiên).' },
+  { id: 'lop_truong', deck: 'Khí Vận', name: 'Lớp Trưởng', tier: 'buff', needsTarget: false, desc: '+15 Nhân cách, +10 Học tập và +1 lớp khiên.' },
+  { id: 'ke_thua_cuoc', deck: 'Khí Vận', name: 'Kẻ Thua Cuộc', tier: 'buff', needsTarget: false, desc: 'Nếu đang xếp cuối: +25 chỉ số thấp nhất, +10 Nhân cách. Nếu không: +10 chỉ số thấp nhất.' }
 ];
 
 // ==================== BỘ CÂU HỎI MẶC ĐỊNH ====================
@@ -144,6 +171,264 @@ const DEFAULT_QUESTIONS = [
       { label: 'Phe B: Giáo dục kỹ năng sống thực tế & môi trường bạn bè tích cực' }
     ]
   }
+    ,
+  // ==================== 8 CÂU HỎI: LỐI SỐNG BUÔNG THẢ ====================
+
+  {
+    id: 9,
+    type: 'quiz',
+    question: 'ĐÊM TRẮNG KHÔNG HỒI KẾT: Một sinh viên thường xuyên thức đến 3–4 giờ sáng để chơi game, xem TikTok. Sáng hôm sau, bạn liên tục ngủ quên, bỏ tiết và không thể tập trung học tập. Giải pháp bền vững nhất là gì?',
+    options: [
+      {
+        label: 'A. Uống nhiều cà phê để thức dậy và tiếp tục giữ thói quen cũ',
+        isPositive: false,
+        delta: { health: -15, study: -10 },
+        msg: 'Cà phê không thể thay thế giấc ngủ. Sức khỏe và khả năng tập trung tiếp tục suy giảm!'
+      },
+      {
+        label: 'B. Đặt giờ dừng giải trí, điều chỉnh giờ ngủ và hạn chế sử dụng thiết bị trước khi ngủ',
+        isPositive: true,
+        delta: { health: +15, study: +15, character: +10 },
+        msg: 'Chính xác! Kỷ luật sinh hoạt là nền tảng để duy trì sức khỏe và hiệu quả học tập.'
+      },
+      {
+        label: 'C. Chỉ cần ngủ bù vào cuối tuần, không cần thay đổi lịch sinh hoạt',
+        isPositive: false,
+        delta: { health: -10, study: -5 },
+        msg: 'Ngủ bù không giải quyết được tình trạng thiếu ngủ kéo dài!'
+      },
+      {
+        label: 'D. Bỏ các tiết học buổi sáng để có thêm thời gian nghỉ ngơi',
+        isPositive: false,
+        delta: { study: -20, character: -10 },
+        msg: 'Trốn tránh trách nhiệm không phải cách giải quyết vấn đề!'
+      }
+    ]
+  },
+
+  {
+    id: 10,
+    type: 'quiz',
+    question: 'TUỔI TRẺ VÀ NHỮNG CUỘC VUI: Một nhóm bạn thường xuyên tổ chức tiệc tùng, uống rượu bia. Một thành viên bắt đầu bỏ học và sử dụng gần hết tiền sinh hoạt cho những cuộc vui. Lựa chọn phù hợp nhất là gì?',
+    options: [
+      {
+        label: 'A. Tiếp tục tham gia để không bị bạn bè coi là người sống khép kín',
+        isPositive: false,
+        delta: { health: -15, study: -10 },
+        msg: 'Đừng đánh đổi tương lai chỉ để làm hài lòng những người xung quanh!'
+      },
+      {
+        label: 'B. Vay tiền để tiếp tục tham gia những cuộc vui',
+        isPositive: false,
+        delta: { finance: -25, character: -10 },
+        msg: 'Vay mượn để duy trì hưởng thụ chỉ khiến áp lực tài chính tăng lên!'
+      },
+      {
+        label: 'C. Biết đặt giới hạn, từ chối những hành vi gây hại và lựa chọn hình thức giải trí an toàn',
+        isPositive: true,
+        delta: { character: +15, health: +10, finance: +5 },
+        msg: 'Chính xác! Biết vui chơi có trách nhiệm cũng là biểu hiện của sự trưởng thành.'
+      },
+      {
+        label: 'D. Giấu gia đình và nhà trường để tránh bị nhắc nhở',
+        isPositive: false,
+        delta: { character: -15, study: -10 },
+        msg: 'Che giấu vấn đề không làm những hậu quả biến mất!'
+      }
+    ]
+  },
+
+  {
+    id: 11,
+    type: 'quiz',
+    question: 'VUNG TAY QUÁ TRÁN: Một sinh viên có khoản tiền sinh hoạt giới hạn nhưng liên tục mua sắm theo xu hướng, đặt đồ ăn đắt tiền và sử dụng hình thức mua trước trả sau. Cuối tháng, bạn không còn đủ tiền cho nhu cầu thiết yếu. Giải pháp hợp lý nhất là gì?',
+    options: [
+      {
+        label: 'A. Lập ngân sách, ưu tiên nhu cầu thiết yếu và kiểm soát chi tiêu',
+        isPositive: true,
+        delta: { finance: +20, character: +15 },
+        msg: 'Chính xác! Quản lý tài chính tốt giúp bạn chủ động trước những biến cố.'
+      },
+      {
+        label: 'B. Vay bạn bè để tiếp tục mua sắm',
+        isPositive: false,
+        delta: { finance: -20, character: -10 },
+        msg: 'Vay tiền để duy trì thói quen tiêu xài thiếu kiểm soát chỉ khiến bạn thêm áp lực!'
+      },
+      {
+        label: 'C. Tiếp tục mua trước trả sau vì chưa phải thanh toán ngay',
+        isPositive: false,
+        delta: { finance: -25, character: -10 },
+        msg: 'Trì hoãn thanh toán không có nghĩa là khoản nợ biến mất!'
+      },
+      {
+        label: 'D. Chi tiêu theo sở thích, khi nào hết tiền thì tính tiếp',
+        isPositive: false,
+        delta: { finance: -15, character: -15 },
+        msg: 'Thiếu kế hoạch tài chính khiến bạn dễ rơi vào tình trạng bị động!'
+      }
+    ]
+  },
+
+  {
+    id: 12,
+    type: 'quiz',
+    question: 'MỘT LẦN CHO BIẾT: Trong một buổi tụ tập, nhóm bạn rủ một sinh viên thử thuốc lá điện tử hoặc chất kích thích với lời cam đoan: "Thử một lần có sao đâu, ai cũng làm mà!". Bạn nên làm gì?',
+    options: [
+      {
+        label: 'A. Thử một lần để không bị xem là nhút nhát',
+        isPositive: false,
+        delta: { health: -25, character: -15 },
+        msg: 'Đừng để áp lực đồng trang lứa quyết định sức khỏe và tương lai của bạn!'
+      },
+      {
+        label: 'B. Từ chối, rời khỏi tình huống không an toàn và tìm sự hỗ trợ đáng tin cậy nếu bị gây áp lực',
+        isPositive: true,
+        delta: { health: +15, character: +20 },
+        msg: 'Chính xác! Biết nói không trước cám dỗ là biểu hiện của bản lĩnh.'
+      },
+      {
+        label: 'C. Thử nhưng không nói cho gia đình biết',
+        isPositive: false,
+        delta: { health: -20, character: -10 },
+        msg: 'Giấu giếm không thể loại bỏ những nguy cơ đối với sức khỏe!'
+      },
+      {
+        label: 'D. Chỉ sử dụng khi không có lịch học vào ngày hôm sau',
+        isPositive: false,
+        delta: { health: -25, study: -10 },
+        msg: 'Không có thời gian biểu nào biến hành vi nguy hiểm thành an toàn!'
+      }
+    ]
+  },
+
+  {
+    id: 13,
+    type: 'quiz',
+    question: 'SỐNG ẢO HAY SỐNG THẬT? Một người trẻ dành phần lớn thời gian xây dựng hình ảnh hào nhoáng trên mạng xã hội, thường xuyên khoe tiền bạc, hàng hiệu và thành tích không có thật. Nhận định nào hợp lý nhất?',
+    options: [
+      {
+        label: 'A. Số lượng người theo dõi quyết định giá trị thực của một người',
+        isPositive: false,
+        delta: { character: -10, study: -5 },
+        msg: 'Lượt theo dõi không thể đại diện cho năng lực và giá trị thực tế!'
+      },
+      {
+        label: 'B. Chỉ cần hình ảnh trên mạng đẹp thì cuộc sống thực không quan trọng',
+        isPositive: false,
+        delta: { character: -15, health: -5 },
+        msg: 'Đừng để hình ảnh ảo thay thế những giá trị thật của bản thân!'
+      },
+      {
+        label: 'C. Cần phân biệt hình ảnh trên mạng với giá trị, năng lực và trách nhiệm trong cuộc sống thực',
+        isPositive: true,
+        delta: { character: +15, study: +10 },
+        msg: 'Chính xác! Mạng xã hội là công cụ thể hiện bản thân, không phải thước đo toàn bộ giá trị con người.'
+      },
+      {
+        label: 'D. Càng tạo ra nhiều hình ảnh hào nhoáng càng dễ thành công',
+        isPositive: false,
+        delta: { character: -10, finance: -10 },
+        msg: 'Hình ảnh đẹp không thể thay thế năng lực và sự nỗ lực thực tế!'
+      }
+    ]
+  },
+
+  {
+    id: 14,
+    type: 'quiz',
+    question: 'TỰ DO KHÔNG ĐỒNG NGHĨA VỚI BUÔNG THẢ: Một số người cho rằng tuổi trẻ chỉ có một lần nên có thể trải nghiệm mọi thứ mà không cần quan tâm đến hậu quả. Quan điểm nào phù hợp nhất?',
+    options: [
+      {
+        label: 'A. Tuổi trẻ là thời gian không cần chịu trách nhiệm về hành động',
+        isPositive: false,
+        delta: { character: -15 },
+        msg: 'Tuổi trẻ không phải tấm vé miễn trách nhiệm!'
+      },
+      {
+        label: 'B. Chỉ cần bản thân vui vẻ thì mọi lựa chọn đều đúng',
+        isPositive: false,
+        delta: { character: -10, health: -10 },
+        msg: 'Niềm vui nhất thời không thể là tiêu chuẩn duy nhất cho mọi quyết định!'
+      },
+      {
+        label: 'C. Tự do phải đi cùng trách nhiệm và khả năng chấp nhận hậu quả từ lựa chọn của mình',
+        isPositive: true,
+        delta: { character: +20, study: +10 },
+        msg: 'Chính xác! Tự do thực sự bắt đầu từ khả năng làm chủ bản thân.'
+      },
+      {
+        label: 'D. Nên làm theo bạn bè để không bỏ lỡ trải nghiệm',
+        isPositive: false,
+        delta: { character: -15, study: -10 },
+        msg: 'Sống theo lựa chọn của người khác không đồng nghĩa với sống hết mình!'
+      }
+    ]
+  },
+
+  {
+    id: 15,
+    type: 'quiz',
+    question: 'BẠN BÈ HAY KẺ TIẾP TAY? Bạn phát hiện người bạn thân thường xuyên bỏ học, cá cược trực tuyến, vay tiền để trả nợ và nói dối gia đình. Cách ứng xử phù hợp nhất là gì?',
+    options: [
+      {
+        label: 'A. Cho bạn vay tiền để tiếp tục giải quyết các khoản nợ cá cược',
+        isPositive: false,
+        delta: { finance: -15, character: -10 },
+        msg: 'Giúp đỡ không đúng cách có thể vô tình tiếp tay cho hành vi gây hại!'
+      },
+      {
+        label: 'B. Trao đổi riêng, khuyên bạn dừng cá cược, không tiếp tay bằng tiền và khuyến khích tìm sự hỗ trợ đáng tin cậy',
+        isPositive: true,
+        delta: { character: +20, health: +5 },
+        msg: 'Chính xác! Tình bạn chân thành là giúp nhau thoát khỏi sai lầm, không phải tiếp tay.'
+      },
+      {
+        label: 'C. Đăng toàn bộ câu chuyện lên mạng xã hội để mọi người biết',
+        isPositive: false,
+        delta: { character: -15 },
+        msg: 'Bêu xấu công khai không phải cách hỗ trợ phù hợp!'
+      },
+      {
+        label: 'D. Mặc kệ vì đó là vấn đề cá nhân của bạn mình',
+        isPositive: false,
+        delta: { character: -10 },
+        msg: 'Thờ ơ trước khó khăn nghiêm trọng của bạn bè không phải lựa chọn tốt!'
+      }
+    ]
+  },
+
+  {
+    id: 16,
+    type: 'quiz',
+    question: 'CÁI GIÁ CỦA SỰ BUÔNG THẢ: Một người trẻ liên tục bỏ bê việc học, tiêu xài thiếu kiểm soát, thức khuya và chạy theo những cuộc vui. Sau một thời gian, kết quả học tập sa sút, sức khỏe suy giảm và các mối quan hệ cũng gặp vấn đề. Nguyên nhân cốt lõi nào góp phần duy trì tình trạng này?',
+    options: [
+      {
+        label: 'A. Không có đủ tiền để đáp ứng mọi nhu cầu cá nhân',
+        isPositive: false,
+        delta: { finance: -10 },
+        msg: 'Tiền bạc không phải nguyên nhân duy nhất quyết định lối sống!'
+      },
+      {
+        label: 'B. Thiếu khả năng tự kiểm soát, chưa xác định mục tiêu và chưa biết quản lý hành vi của bản thân',
+        isPositive: true,
+        delta: { character: +20, study: +15 },
+        msg: 'Chính xác! Tự chủ và định hướng mục tiêu là nền tảng để thay đổi lối sống.'
+      },
+      {
+        label: 'C. Môi trường xã hội hoàn toàn quyết định hành vi của cá nhân',
+        isPositive: false,
+        delta: { character: -10 },
+        msg: 'Môi trường có ảnh hưởng, nhưng mỗi người vẫn có khả năng lựa chọn và chịu trách nhiệm!'
+      },
+      {
+        label: 'D. Những người xung quanh không quan tâm đến mình',
+        isPositive: false,
+        delta: { character: -10, health: -5 },
+        msg: 'Không nên đổ toàn bộ trách nhiệm cho người khác!'
+      }
+    ]
+  }
 ];
 
 // Câu hỏi phụ mở khóa KHI VÀ CHỈ KHI có hòa điểm ở Top 1-4
@@ -166,61 +451,117 @@ let uploadedAvatars = [...DEFAULT_AVATARS];
 let selectedRegAvatar = DEFAULT_AVATARS[0];
 let roomState = null;
 let timerInterval = null;
-let lastEmojiSentAt = 0;
+// Giới hạn phía người gửi: tối đa 8 Emoji / 10 giây, khoảng cách tối thiểu 800ms.
+// Client dùng cửa sổ dài hơn Host 500ms để tránh gửi gói mà Host vẫn còn tính trong cửa sổ giới hạn.
+const emojiLimiter = createEmojiLimiter({
+  gapMs: EMOJI_COOLDOWN_MS,
+  windowMs: EMOJI_WINDOW_MS + 500,
+  maxPerWindow: EMOJI_MAX_PER_WINDOW
+});
+// Phía Host: mỗi người chơi có bộ giới hạn riêng; đội này không làm đội khác phải chờ.
+const hostEmojiLimiters = new Map();
 let myChoice = { key: null, idx: null };
 
 // ==================== MÔ-ĐUN THUẬT TOÁN GACHA & NIÊM PHONG MÙ ====================
+// [GACHA-PHASE-FIX] Pha đầu/giữa/cuối do MỘT hàm duy nhất quyết định: phaseOfTurn().
+const GACHA_RATIO = 0.35;
+const GACHA_MIN = 3;
+
 const GachaDeckEngine = {
-  // Tạo mã niêm phong và bốc ngẫu nhiên các lượt kích hoạt ẩn (Admin cũng không biết)
-  createSealedSchedule(maxQuestions) {
-    const triggerCount = Math.max(2, Math.floor(maxQuestions * 0.35));
-    const candidates = [];
-    for (let turn = 2; turn <= maxQuestions; turn++) candidates.push(turn);
-    // Fisher-Yates shuffle
-    for (let i = candidates.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  WEIGHTS: {
+    early: {
+      hoc_bong: 8, dai_ma_khien: 10, nhan_doi: 4, quy_nhan: 3, tay_tat_bac_dong: 6,
+      viec_nhe_luong_cao: 5, loc_troi_ban: 6, lat_mat: 0, vap_co: 5, dinh_drama: 5,
+      thai_tu_cam: 0, lo_den: 0,
+      sao_ke: 4, hop_dong_ma: 3, pha_giap: 2, danh_cap_y_tuong: 3, vay_nang_lai: 4,
+      vua_lua_loc: 3, sieu_du_bi: 5, tien_dao: 5, kiyotaka: 2, hao_quang: 3,
+      he_thong: 5, tong_tai: 4,
+      bao_gia: 4, sao_ke_do: 3, nghiep_quat: 2, tam_tai: 4, dao_chieu: 3,
+      nhat_thuc: 0, lop_truong: 4, ke_thua_cuoc: 3
+    },
+    mid: {
+      hoc_bong: 5, dai_ma_khien: 6, nhan_doi: 5, quy_nhan: 6, tay_tat_bac_dong: 5,
+      viec_nhe_luong_cao: 4, loc_troi_ban: 5, lat_mat: 5, vap_co: 4, dinh_drama: 4,
+      thai_tu_cam: 4, lo_den: 2,
+      sao_ke: 4, hop_dong_ma: 5, pha_giap: 3, danh_cap_y_tuong: 5, vay_nang_lai: 4,
+      vua_lua_loc: 5, sieu_du_bi: 4, tien_dao: 4, kiyotaka: 3, hao_quang: 4,
+      he_thong: 5, tong_tai: 5,
+      bao_gia: 4, sao_ke_do: 5, nghiep_quat: 4, tam_tai: 4, dao_chieu: 4,
+      nhat_thuc: 3, lop_truong: 4, ke_thua_cuoc: 4
+    },
+    late: {
+      hoc_bong: 7, dai_ma_khien: 7, nhan_doi: 9, quy_nhan: 6, tay_tat_bac_dong: 0,
+      viec_nhe_luong_cao: 0, loc_troi_ban: 7, lat_mat: 4, vap_co: 3, dinh_drama: 0,
+      thai_tu_cam: 3, lo_den: 0,
+      sao_ke: 3, hop_dong_ma: 5, pha_giap: 4, danh_cap_y_tuong: 6, vay_nang_lai: 3,
+      vua_lua_loc: 6, sieu_du_bi: 5, tien_dao: 3, kiyotaka: 4, hao_quang: 5,
+      he_thong: 6, tong_tai: 6,
+      bao_gia: 0, sao_ke_do: 6, nghiep_quat: 5, tam_tai: 2, dao_chieu: 5,
+      nhat_thuc: 4, lop_truong: 4, ke_thua_cuoc: 7
     }
-    const secretTurns = candidates.slice(0, triggerCount).sort((a, b) => a - b);
-    const randomHex = Array.from(crypto.getRandomValues(new Uint8Array(3)))
-      .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-    return {
-      sealHash: `SEAL-${randomHex}`,
-      secretTurns,
-      triggeredTurns: []
-    };
   },
 
-  // Gacha thẻ bài dựa trên tiến độ trận đấu (Đầu trận / Giữa trận / Cuối trận)
-  drawCardByPhase(progressRatio) {
-    let phase = 'early';
-    if (progressRatio > 0.30 && progressRatio <= 0.70) phase = 'mid';
-    else if (progressRatio > 0.70) phase = 'late';
+  phaseOfTurn(turn, maxQuestions) {
+    const n = Math.max(1, maxQuestions - 1);
+    const i = turn - 2;
+    const edge = Math.max(1, Math.round(n * 0.3));
+    if (i < edge) return 'early';
+    if (i >= n - edge) return 'late';
+    return 'mid';
+  },
 
-    const weights = {
-      early: {
-        hoc_bong: 22, dai_ma_khien: 20, viec_nhe_luong_cao: 20, vap_co: 20, dinh_drama: 18,
-        nhan_doi: 0, quy_nhan: 0, tay_tat_bac_dong: 0, loc_troi_ban: 0, lat_mat: 0, thai_tu_cam: 0, lo_den: 0
-      },
-      mid: {
-        hoc_bong: 8, dai_ma_khien: 10, nhan_doi: 8, quy_nhan: 12, tay_tat_bac_dong: 12, viec_nhe_luong_cao: 6,
-        loc_troi_ban: 8, lat_mat: 10, vap_co: 6, dinh_drama: 6, thai_tu_cam: 10, lo_den: 4
-      },
-      late: {
-        hoc_bong: 22, dai_ma_khien: 18, nhan_doi: 25, quy_nhan: 12, loc_troi_ban: 18,
-        vap_co: 5, tay_tat_bac_dong: 0, viec_nhe_luong_cao: 0, lat_mat: 0, dinh_drama: 0, thai_tu_cam: 0, lo_den: 0
+  createSealedSchedule(maxQuestions) {
+    const candidates = [];
+    for (let turn = 2; turn <= maxQuestions; turn++) candidates.push(turn);
+
+    const triggerCount = Math.min(
+      candidates.length,
+      Math.max(GACHA_MIN, Math.round(maxQuestions * GACHA_RATIO))
+    );
+
+    const shuffle = (arr) => {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
       }
+      return arr;
     };
 
-    const pool = weights[phase];
-    const totalWeight = Object.values(pool).reduce((a, b) => a + b, 0);
+    const buckets = { early: [], mid: [], late: [] };
+    candidates.forEach(turn => buckets[this.phaseOfTurn(turn, maxQuestions)].push(turn));
+
+    const picked = [];
+    Object.values(buckets).forEach(bucket => {
+      if (bucket.length && picked.length < triggerCount) picked.push(shuffle(bucket).shift());
+    });
+
+    const rest = shuffle(Object.values(buckets).flat());
+    while (picked.length < triggerCount && rest.length) picked.push(rest.shift());
+
+    const secretTurns = [...new Set(picked)].sort((a, b) => a - b);
+    const randomHex = Array.from(crypto.getRandomValues(new Uint8Array(3)))
+      .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+    return { sealHash: `SEAL-${randomHex}`, secretTurns, triggeredTurns: [] };
+  },
+
+  drawCardByPhase(phase, { hasOpponent = true } = {}) {
+    const weights = this.WEIGHTS[phase] || this.WEIGHTS.mid;
+    const pool = Object.entries(weights)
+      .map(([cardId, w]) => ({ card: CARD_CATALOG.find(c => c.id === cardId), w }))
+      .filter(({ card, w }) => card && w > 0 && (hasOpponent || !card.needsTarget || card.allowSelf));
+
+    const totalWeight = pool.reduce((sum, e) => sum + e.w, 0);
+    if (totalWeight <= 0 || pool.length === 0) {
+      return CARD_CATALOG.find(c => c.id === 'hoc_bong') || CARD_CATALOG[0];
+    }
+
     let rand = Math.random() * totalWeight;
-    for (const [cardId, w] of Object.entries(pool)) {
-      if (w <= 0) continue;
-      if (rand < w) return CARD_CATALOG.find(c => c.id === cardId);
+    for (const { card, w } of pool) {
+      if (rand < w) return card;
       rand -= w;
     }
-    return CARD_CATALOG[0];
+    return pool[pool.length - 1].card;
   }
 };
 
@@ -443,19 +784,27 @@ function hostPushQuestion(qId, customQuestionObj = null) {
     seal.triggeredTurns.push(currentTurnNum);
     clearInterval(timerInterval);
     roomState.status = 'gacha';
-    const progressRatio = currentTurnNum / roomState.maxQuestions;
+
+    // [GACHA-PHASE-FIX] Dùng cùng một hàm chia pha với lịch niêm phong.
+    const phase = GachaDeckEngine.phaseOfTurn(currentTurnNum, roomState.maxQuestions);
 
     // Gacha ngẫu nhiên 1 thẻ cho mỗi đội còn sống
-    Object.values(roomState.players).forEach(p => {
-      if (p.eliminated) return;
-      const drawn = GachaDeckEngine.drawCardByPhase(progressRatio);
-      if (drawn.needsTarget) {
+    const alive = Object.values(roomState.players).filter(p => !p.eliminated);
+    const blackHoleCasters = [];
+
+    alive.forEach(p => {
+      const drawn = GachaDeckEngine.drawCardByPhase(phase, { hasOpponent: alive.length > 1 });
+      if (drawn.id === 'lo_den') {
+        blackHoleCasters.push(p);
+      } else if (drawn.needsTarget) {
         p.pendingCard = drawn;
         p.cardLog = `Bạn bốc được thẻ [${drawn.deck}] ${drawn.name}! Hãy chọn mục tiêu bên dưới.`;
       } else {
         applyInstantCard(p, drawn);
       }
     });
+
+    if (blackHoleCasters.length) applyBlackHole(blackHoleCasters);
 
     broadcastRoomState();
     return;
@@ -467,7 +816,13 @@ function hostPushQuestion(qId, customQuestionObj = null) {
 function hostProceedAfterGacha() {
   if (!roomState || roomState.status !== 'gacha') return;
   // Xóa các thẻ chưa chọn mục tiêu nếu quá thời gian chờ
-  Object.values(roomState.players).forEach(p => { p.pendingCard = null; });
+  // [GACHA-FIX] BEGIN
+  // Trước đây cardLog vẫn giữ dòng "Hãy chọn mục tiêu bên dưới" dù thẻ đã bị xóa (không còn nút nào để bấm).
+  Object.values(roomState.players).forEach(p => {
+    if (p.pendingCard) p.cardLog = `⌛ Hết thời gian chọn mục tiêu — thẻ [${p.pendingCard.name}] đã bị hủy.`;
+    p.pendingCard = null;
+  });
+  // [GACHA-FIX] END
   roomState.status = 'playing';
   startQuestionTimer();
 }
@@ -482,21 +837,37 @@ function startQuestionTimer() {
 }
 
 // ==================== XỬ LÝ 12 THẺ CƠ HỘI & KHÍ VẬN ====================
+// [GACHA-PHASE-FIX] Lỗ Đen xử lý một lần sau khi cả phòng đã bốc xong.
+function applyBlackHole(casters) {
+  const names = casters.map(c => c.displayName).join(', ');
+  Object.values(roomState.players).forEach(other => {
+    if (other.eliminated) return;
+    other.stats = { study: 100, health: 100, finance: 100, character: 100 };
+    other.effects = { shield: 0, doubleGain: false, halfGain: false, frozen: false, gamble: null, debt: 0 };
+    other.cardLog = `🕳️ LỖ ĐEN KÍCH HOẠT bởi ${names}! Toàn bộ đội sống sót trở về 100-100-100-100!`;
+  });
+}
+
 function applyInstantCard(player, card) {
   player.pendingCard = null;
+
   if (card.id === 'hoc_bong') {
     modifyStat(player, 'study', +20);
     modifyStat(player, 'finance', +15);
     player.cardLog = `🎓 [Cơ Hội - Học Bổng]: +20 Học tập, +15 Tài chính!`;
+
   } else if (card.id === 'dai_ma_khien') {
     player.effects.shield += 1;
     player.cardLog = `🛡️ [Cơ Hội - Đại Ma Khiên]: Nhận 1 lớp khiên chặn hiệu ứng xấu!`;
+
   } else if (card.id === 'nhan_doi') {
     player.effects.doubleGain = true;
-    player.cardLog = `⚡ [Cơ Hội - Nhân Đôi]: x2 toàn bộ điểm cộng ở câu hỏi lượt này!`;
+    player.cardLog = `⚡ [Cơ Hội - Nhân Đôi]: x2 toàn bộ điểm cộng ở lượt này!`;
+
   } else if (card.id === 'loc_troi_ban') {
     ['study', 'health', 'finance', 'character'].forEach(k => modifyStat(player, k, +15));
     player.cardLog = `🌈 [Khí Vận - Lộc Trời Ban]: +15 điểm cho cả 4 chỉ số!`;
+
   } else if (card.id === 'viec_nhe_luong_cao') {
     if (player.effects.shield > 0) {
       player.effects.shield -= 1;
@@ -506,6 +877,7 @@ function applyInstantCard(player, card) {
       modifyStat(player, 'character', -10);
       player.cardLog = `💸 [Cơ Hội - Việc Nhẹ Lương Cao]: Dính bẫy lừa đảo! -25 Tài chính, -10 Nhân cách.`;
     }
+
   } else if (card.id === 'vap_co') {
     if (player.effects.shield > 0) {
       player.effects.shield -= 1;
@@ -514,6 +886,7 @@ function applyInstantCard(player, card) {
       player.effects.halfGain = true;
       player.cardLog = `🌿 [Khí Vận - Vấp Cỏ]: Giảm 50% điểm cộng nhận được ở lượt này!`;
     }
+
   } else if (card.id === 'dinh_drama') {
     if (player.effects.shield > 0) {
       player.effects.shield -= 1;
@@ -523,16 +896,96 @@ function applyInstantCard(player, card) {
       modifyStat(player, 'character', -20);
       player.cardLog = `🔥 [Khí Vận - Dính Drama]: Vạ lây mạng xã hội! -10 Tài chính, -20 Nhân cách.`;
     }
-  } else if (card.id === 'lo_den') {
-    // Lỗ Đen: Không thể ngăn cản, đưa tất cả đội sống sót về điểm gốc 100
-    Object.values(roomState.players).forEach(other => {
-      if (!other.eliminated) {
-        other.stats = { study: 100, health: 100, finance: 100, character: 100 };
-        other.effects = { shield: 0, doubleGain: false, halfGain: false, frozen: false, gamble: null };
-        other.cardLog = `🕳️ LỖ ĐEN KÍCH HOẠT bởi ${player.displayName}! Toàn bộ đội sống sót trở về 100-100-100-100!`;
-      }
-    });
+
+  } else if (card.id === 'vay_nang_lai') {
+    modifyStat(player, 'finance', +35);
+    player.effects.debt = 20;
+    player.cardLog = `💳 [Cơ Hội - Vay Nặng Lãi]: +35 Tài chính ngay! Nhưng lượt sau phải trả 20 Tài chính.`;
+
+  } else if (card.id === 'sieu_du_bi') {
+    const keys = ['study', 'health', 'finance', 'character'];
+    const minKey = keys.reduce((a, b) => player.stats[b] < player.stats[a] ? b : a);
+    modifyStat(player, minKey, +25);
+    const statNames = { study: 'Học tập', health: 'Sức khỏe', finance: 'Tài chính', character: 'Nhân cách' };
+    player.cardLog = `🧠 [Cơ Hội - Siêu Dự Bị]: +25 ${statNames[minKey]}!`;
+
+  } else if (card.id === 'tien_dao') {
+    modifyStat(player, 'health', +20);
+    modifyStat(player, 'character', +10);
+    player.cardLog = `🏃 [Cơ Hội - Tiền Đạo]: +20 Sức khỏe, +10 Nhân cách!`;
+
+  } else if (card.id === 'hao_quang') {
+    player.effects.shield += 1;
+    player.effects.doubleGain = true;
+    player.cardLog = `🌟 [Cơ Hội - Hào Quang Nhân Vật Chính]: Nhận 1 Khiên và hiệu ứng Nhân Đôi!`;
+
+  } else if (card.id === 'he_thong') {
+    const keys = ['study', 'health', 'finance', 'character'];
+    const minKey = keys.reduce((a, b) => player.stats[b] < player.stats[a] ? b : a);
+    keys.forEach(k => modifyStat(player, k, +10));
+    modifyStat(player, minKey, +15);
+    const statNames = { study: 'Học tập', health: 'Sức khỏe', finance: 'Tài chính', character: 'Nhân cách' };
+    player.cardLog = `🖥️ [Cơ Hội - Hệ Thống]: +10 cả 4 chỉ số, cộng thêm +15 ${statNames[minKey]}!`;
+
+  } else if (card.id === 'tong_tai') {
+    modifyStat(player, 'finance', +35);
+    modifyStat(player, 'character', +10);
+    player.cardLog = `💼 [Cơ Hội - Tổng Tài]: +35 Tài chính, +10 Nhân cách!`;
+
+  } else if (card.id === 'bao_gia') {
+    if (player.effects.shield > 0) {
+      player.effects.shield -= 1;
+      player.cardLog = `🛡️ Đại Ma Khiên đã chặn đứng [Bão Giá]!`;
+    } else {
+      modifyStat(player, 'finance', -25);
+      modifyStat(player, 'health', -5);
+      player.cardLog = `📉 [Khí Vận - Bão Giá]: -25 Tài chính, -5 Sức khỏe.`;
+    }
+
+  } else if (card.id === 'tam_tai') {
+    if (player.effects.shield > 0) {
+      player.effects.shield -= 1;
+      player.cardLog = `🛡️ Đại Ma Khiên đã chặn đứng [Tam Tai]!`;
+    } else {
+      const keys = ['study', 'health', 'finance', 'character'];
+      const chosen = keys.sort(() => Math.random() - 0.5).slice(0, 3);
+      chosen.forEach(k => modifyStat(player, k, -10));
+      player.cardLog = `🌑 [Khí Vận - Tam Tai]: 3 chỉ số ngẫu nhiên bị -10 điểm!`;
+    }
+
+  } else if (card.id === 'dao_chieu') {
+    player.effects.halfGain = false;
+    player.effects.frozen = false;
+    player.effects.gamble = null;
+    player.effects.shield += 1;
+    player.cardLog = `🔄 [Khí Vận - Đảo Chiều]: Xóa hiệu ứng bất lợi và nhận 1 lớp khiên!`;
+
+  } else if (card.id === 'lop_truong') {
+    modifyStat(player, 'character', +15);
+    modifyStat(player, 'study', +10);
+    player.effects.shield += 1;
+    player.cardLog = `🏫 [Khí Vận - Lớp Trưởng]: +15 Nhân cách, +10 Học tập, +1 Khiên!`;
+
+  } else if (card.id === 'ke_thua_cuoc') {
+    const aliveSorted = Object.values(roomState.players)
+      .filter(p => !p.eliminated)
+      .map(p => ({ p, total: getTotalScore(p) }))
+      .sort((a, b) => b.total - a.total);
+
+    const isLast = aliveSorted.length > 1 && aliveSorted[aliveSorted.length - 1].p.username === player.username;
+    const keys = ['study', 'health', 'finance', 'character'];
+    const minKey = keys.reduce((a, b) => player.stats[b] < player.stats[a] ? b : a);
+
+    if (isLast) {
+      modifyStat(player, minKey, +25);
+      modifyStat(player, 'character', +10);
+      player.cardLog = `🩹 [Khí Vận - Kẻ Thua Cuộc]: Bạn đang xếp cuối! Hồi phục +25 chỉ số thấp nhất, +10 Nhân cách.`;
+    } else {
+      modifyStat(player, minKey, +10);
+      player.cardLog = `🩹 [Khí Vận - Kẻ Thua Cuộc]: +10 chỉ số thấp nhất.`;
+    }
   }
+
   checkElimination(player);
 }
 
@@ -540,15 +993,17 @@ function processCardResolutionOnHost(data) {
   const caster = ownPlayer(data.username);
   const target = ownPlayer(data.targetUsername);
   if (!caster || !caster.pendingCard || !target) return;
-  // Kiểm tra phía Admin: không nhắm đội đã gục; chỉ thẻ allowSelf mới được nhắm chính mình.
   if (target.eliminated || (caster.username === target.username && !caster.pendingCard.allowSelf)) return;
 
   const card = caster.pendingCard;
   caster.pendingCard = null;
   const isSelf = caster.username === target.username;
 
-  // Kiểm tra Đại Ma Khiên nếu đánh vào đối thủ
-  if (!isSelf && target.effects.shield > 0) {
+  // Các thẻ tấn công thông thường bị Đại Ma Khiên chặn.
+  const shieldBlocked = !isSelf && target.effects.shield > 0 &&
+    ['quy_nhan', 'danh_cap_y_tuong', 'vua_lua_loc', 'hop_dong_ma', 'sao_ke_do', 'nghiep_quat', 'nhat_thuc', 'lat_mat'].includes(card.id);
+
+  if (shieldBlocked) {
     target.effects.shield -= 1;
     caster.cardLog = `🛡️ Thẻ [${card.name}] của bạn đã bị Đại Ma Khiên của ${target.displayName} chặn đứng!`;
     target.cardLog = `🛡️ Đại Ma Khiên đã chặn đứng thẻ [${card.name}] từ ${caster.displayName}!`;
@@ -567,12 +1022,14 @@ function processCardResolutionOnHost(data) {
     caster.cardLog = `🤝 [Quý Nhân Phù Trợ]: Hút +${stolen} ${statNames[maxKey]} từ ${target.displayName}!`;
     target.cardLog = `⚠️ Bị ${caster.displayName} dùng [Quý Nhân Phù Trợ] hút -${stolen} ${statNames[maxKey]}!`;
     checkElimination(target);
+
   } else if (card.id === 'tay_tat_bac_dong') {
     const roll = Math.random() < 0.5 ? 50 : -50;
     target.effects.gamble = roll;
     const signText = roll > 0 ? '+50' : '-50';
     caster.cardLog = `🎲 [Tay Tất Bạc Đồng]: Quay ra hiệu ứng (${signText}) gán cho ${isSelf ? 'chính bạn' : target.displayName}!`;
     if (!isSelf) target.cardLog = `🎲 Bị ${caster.displayName} gán hiệu ứng [Tay Tất Bạc Đồng (${signText})] ở lượt này!`;
+
   } else if (card.id === 'lat_mat') {
     const temp = { ...caster.stats };
     caster.stats = { ...target.stats };
@@ -581,10 +1038,91 @@ function processCardResolutionOnHost(data) {
     target.cardLog = `😱 Bị ${caster.displayName} dùng thẻ [Lật Mặt] hoán đổi toàn bộ điểm số!`;
     checkElimination(caster);
     checkElimination(target);
-  } else if (card.id === 'thai_tu_cam') {
+
+  } else if (card.id === 'thai_tu_cam' || card.id === 'nhat_thuc') {
     target.effects.frozen = true;
-    caster.cardLog = `🧊 [Thái Tử Campuchia]: Đã đóng băng điểm số lượt này của ${target.displayName}!`;
-    target.cardLog = `🧊 Bị ${caster.displayName} dùng [Thái Tử Campuchia] vô hiệu hóa điểm cộng & trừ lượt này!`;
+    caster.cardLog = `🧊 [${card.name}]: Đã đóng băng điểm số lượt này của ${target.displayName}!`;
+    target.cardLog = `🧊 Bị ${caster.displayName} dùng [${card.name}] vô hiệu hóa điểm cộng & trừ lượt này!`;
+
+  } else if (card.id === 'sao_ke') {
+    const statNames = { study: 'Học tập', health: 'Sức khỏe', finance: 'Tài chính', character: 'Nhân cách' };
+    modifyStat(caster, 'study', +10);
+    caster.cardLog = `🔍 [Sao Kê]: Đã xem chỉ số của ${target.displayName} (${target.stats.study}-${target.stats.health}-${target.stats.finance}-${target.stats.character}) và nhận +10 Học tập!`;
+    target.cardLog = `🔍 ${caster.displayName} đã dùng [Sao Kê] xem chỉ số của bạn!`;
+
+  } else if (card.id === 'hop_dong_ma') {
+    modifyStat(caster, 'finance', +20);
+    modifyStat(target, 'finance', -15);
+    modifyStat(target, 'character', -10);
+    caster.cardLog = `📜 [Hợp Đồng Ma]: Bạn +20 Tài chính; ${target.displayName} -15 Tài chính, -10 Nhân cách!`;
+    target.cardLog = `📜 Bị ${caster.displayName} dùng [Hợp Đồng Ma]: -15 Tài chính, -10 Nhân cách!`;
+    checkElimination(target);
+
+  } else if (card.id === 'pha_giap') {
+    if (target.effects.shield > 0) {
+      target.effects.shield -= 1;
+      caster.cardLog = `🔨 [Phá Giáp]: Đã phá 1 lớp Đại Ma Khiên của ${target.displayName}!`;
+      target.cardLog = `🔨 Bị ${caster.displayName} dùng [Phá Giáp] phá 1 lớp khiên!`;
+    } else {
+      modifyStat(target, 'health', -15);
+      caster.cardLog = `🔨 [Phá Giáp]: ${target.displayName} không có khiên, chịu -15 Sức khỏe!`;
+      target.cardLog = `🔨 Bị ${caster.displayName} dùng [Phá Giáp]: -15 Sức khỏe!`;
+    }
+    checkElimination(target);
+
+  } else if (card.id === 'danh_cap_y_tuong') {
+    const stolen = Math.min(20, target.stats.study);
+    modifyStat(target, 'study', -stolen);
+    modifyStat(caster, 'study', +stolen);
+    caster.cardLog = `💡 [Đánh Cắp Ý Tưởng]: Hút +${stolen} Học tập từ ${target.displayName}!`;
+    target.cardLog = `💡 Bị ${caster.displayName} dùng [Đánh Cắp Ý Tưởng] hút -${stolen} Học tập!`;
+    checkElimination(target);
+
+  } else if (card.id === 'vua_lua_loc') {
+    const keys = ['study', 'health', 'finance', 'character'];
+    const key = keys[Math.floor(Math.random() * keys.length)];
+    const stolen = Math.min(15, target.stats[key]);
+    modifyStat(target, key, -stolen);
+    modifyStat(caster, key, +stolen);
+    const statNames = { study: 'Học tập', health: 'Sức khỏe', finance: 'Tài chính', character: 'Nhân cách' };
+    caster.cardLog = `🎩 [Vua Lừa Lọc]: Hút +${stolen} ${statNames[key]} từ ${target.displayName}!`;
+    target.cardLog = `🎩 Bị ${caster.displayName} dùng [Vua Lừa Lọc] hút -${stolen} ${statNames[key]}!`;
+    checkElimination(target);
+
+  } else if (card.id === 'kiyotaka') {
+    if (target.effects.shield > 0) {
+      target.effects.shield -= 1;
+      caster.cardLog = `🧠 [Kiyotaka Ayanokouji]: Đã vô hiệu hóa 1 lớp Khiên của ${target.displayName} và nhận +15 Học tập!`;
+      target.cardLog = `🧠 Bị ${caster.displayName} dùng [Kiyotaka Ayanokouji] vô hiệu hóa 1 lớp Khiên!`;
+    } else if (target.effects.doubleGain) {
+      target.effects.doubleGain = false;
+      caster.cardLog = `🧠 [Kiyotaka Ayanokouji]: Đã vô hiệu hóa Nhân Đôi của ${target.displayName} và nhận +15 Học tập!`;
+      target.cardLog = `🧠 Bị ${caster.displayName} dùng [Kiyotaka Ayanokouji] vô hiệu hóa Nhân Đôi!`;
+    } else {
+      caster.cardLog = `🧠 [Kiyotaka Ayanokouji]: ${target.displayName} không có hiệu ứng có lợi để vô hiệu hóa. Bạn vẫn nhận +15 Học tập!`;
+      target.cardLog = `🧠 ${caster.displayName} đã dùng [Kiyotaka Ayanokouji] nhắm vào bạn.`;
+    }
+    modifyStat(caster, 'study', +15);
+
+  } else if (card.id === 'sao_ke_do') {
+    const stolen = Math.min(25, target.stats.finance);
+    modifyStat(target, 'finance', -stolen);
+    modifyStat(caster, 'finance', +15);
+    caster.cardLog = `🧾 [Sao Kê Đỏ]: ${target.displayName} -${stolen} Tài chính, bạn +15 Tài chính!`;
+    target.cardLog = `🧾 Bị ${caster.displayName} dùng [Sao Kê Đỏ]: -${stolen} Tài chính!`;
+    checkElimination(target);
+
+  } else if (card.id === 'nghiep_quat') {
+    const keys = ['study', 'health', 'finance', 'character'];
+    let maxKey = keys[0];
+    keys.forEach(k => { if (target.stats[k] > target.stats[maxKey]) maxKey = k; });
+    const stolen = Math.min(15, target.stats[maxKey]);
+    modifyStat(target, 'character', -15);
+    modifyStat(target, maxKey, -stolen);
+    const statNames = { study: 'Học tập', health: 'Sức khỏe', finance: 'Tài chính', character: 'Nhân cách' };
+    caster.cardLog = `⚖️ [Nghiệp Quật]: ${target.displayName} -15 Nhân cách, -${stolen} ${statNames[maxKey]}!`;
+    target.cardLog = `⚖️ Bị ${caster.displayName} dùng [Nghiệp Quật]: -15 Nhân cách, -${stolen} ${statNames[maxKey]}!`;
+    checkElimination(target);
   }
 
   broadcastRoomState();
@@ -640,6 +1178,15 @@ function processGuestActionOnHost(data) {
       player.lastFeedback = `${opt.msg} (${appliedLog.join(', ')}) [${(reactionMs / 1000).toFixed(2)}s]`;
     }
     consumeTurnEffects(player);
+    checkElimination(player);
+  }
+
+  // [VAY-NANG-LAI] Trả nợ ở lượt kế tiếp.
+  if (player.effects.debt > 0) {
+    const debt = player.effects.debt;
+    modifyStat(player, 'finance', -debt);
+    player.effects.debt = 0;
+    player.lastFeedback += ` 💸 [Vay Nặng Lãi]: Trả nợ -${debt} Tài chính!`;
     checkElimination(player);
   }
 
@@ -843,9 +1390,7 @@ function sendCardTarget(targetUsername) {
 function sendEmojiReaction(emojiId) {
   if (!isEmojiId(emojiId)) return;
   if (!clientConn || !clientConn.open) return notify('Chưa kết nối tới phòng nên chưa gửi được cảm xúc.');
-  const now = Date.now();
-  if (now - lastEmojiSentAt < EMOJI_COOLDOWN_MS) return; // Hồi chiêu — thanh chờ hiển thị trên giao diện
-  lastEmojiSentAt = now;
+  if (!emojiLimiter.tryConsume()) return; // Hồi chiêu / quá 5 cái trong 10s — thanh chờ hiển thị trên giao diện
   const user = getCurrentUser();
   clientConn.send({ type: 'EMOJI', emojiId, displayName: user.displayName });
   spawnEmojiBubble(emojiId, user.displayName);
@@ -1197,6 +1742,7 @@ function teardownPeer() {
   peer = null;
   clientConn = null;
   hostConnections = [];
+  hostEmojiLimiters.clear();
   if (old) {
     try { old.destroy(); } catch (err) { /* bỏ qua */ }
   }
@@ -1303,7 +1849,7 @@ function handleJoinOnHost(conn, user) {
       displayName: cleanText(user.displayName, 24) || username,
       avatar: safeImgSrc(user.avatar) || roomState.avatars[0],
       stats: { study: 100, health: 100, finance: 100, character: 100 },
-      effects: { shield: 0, doubleGain: false, halfGain: false, frozen: false, gamble: null },
+      effects: { shield: 0, doubleGain: false, halfGain: false, frozen: false, gamble: null, debt: 0 },
       pendingCard: null,
       cardLog: '',
       answeredCurrent: false,
@@ -1319,9 +1865,17 @@ function handleJoinOnHost(conn, user) {
 
 function relayEmoji(fromConn, player, emojiId) {
   if (!isEmojiId(emojiId)) return;
-  const now = Date.now();
-  if (now - (fromConn.gvLastEmojiAt || 0) < 1000) return; // chống spam phía Admin
-  fromConn.gvLastEmojiAt = now;
+  // Chống spam phía Host: tối đa 8 / 10s cho từng người chơi, gap 800ms.
+  let limiter = hostEmojiLimiters.get(player.username);
+  if (!limiter) {
+    limiter = createEmojiLimiter({
+      gapMs: EMOJI_HOST_GAP_MS,
+      windowMs: EMOJI_WINDOW_MS,
+      maxPerWindow: EMOJI_MAX_PER_WINDOW
+    });
+    hostEmojiLimiters.set(player.username, limiter);
+  }
+  if (!limiter.tryConsume()) return;
 
   spawnEmojiBubble(emojiId, player.displayName);
   const payload = { type: 'EMOJI', emojiId, displayName: player.displayName };
@@ -1331,9 +1885,7 @@ function relayEmoji(fromConn, player, emojiId) {
 
 function hostSendEmoji(emojiId) {
   if (!roomState || !isEmojiId(emojiId)) return;
-  const now = Date.now();
-  if (now - lastEmojiSentAt < EMOJI_COOLDOWN_MS) return;
-  lastEmojiSentAt = now;
+  if (!emojiLimiter.tryConsume()) return;
 
   const user = getCurrentUser();
   const displayName = user ? user.displayName : 'Quản trò';
@@ -1397,6 +1949,7 @@ function effectChips(p) {
   if (p.effects.halfGain) chips.push(`<span class="fx-chip fx-half" title="Giảm 50% điểm cộng">${icon('leaf')}50%</span>`);
   if (p.effects.frozen) chips.push(`<span class="fx-chip fx-frozen" title="Bị đóng băng">${icon('snow')}Đóng băng</span>`);
   if (p.effects.gamble !== null) chips.push(`<span class="fx-chip fx-gamble" title="Tay Tất Bạc Đồng">${icon('dice')}${p.effects.gamble > 0 ? '+50' : '-50'}</span>`);
+  if (p.effects.debt > 0) chips.push(`<span class="fx-chip fx-gamble" title="Vay Nặng Lãi">💸-${p.effects.debt}</span>`);
   return chips.join('');
 }
 
