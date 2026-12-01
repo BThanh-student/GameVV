@@ -150,6 +150,8 @@ let selectedRegAvatar = DEFAULT_AVATARS[0];
 let roomState = null;
 let timerInterval = null;
 let lastEmojiSentAt = 0;
+let roomStateRevision = 0;
+let lastAppliedRoomRevision = 0;
 
 // ==================== MÔ-ĐUN THUẬT TOÁN GACHA & NIÊM PHONG MÙ ====================
 const GachaDeckEngine = {
@@ -216,9 +218,36 @@ function getLocalAccounts() {
   ];
 }
 
+function createPlayerId() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return `player-${window.crypto.randomUUID()}`;
+  }
+  return `player-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 function getCurrentUser() {
   const raw = sessionStorage.getItem('currentUser_v2');
-  return raw ? JSON.parse(raw) : null;
+  if (!raw) return null;
+
+  const user = JSON.parse(raw);
+  if (user.role === 'guest' && !user.playerId) {
+    // Tạo ID thiết bị/tài khoản ổn định. Username có thể trùng giữa các máy
+    // vì tài khoản Guest hiện được lưu localStorage riêng trên từng thiết bị.
+    user.playerId = createPlayerId();
+    sessionStorage.setItem('currentUser_v2', JSON.stringify(user));
+
+    const guestsRaw = localStorage.getItem('local_guest_accounts_v2');
+    const guests = guestsRaw ? JSON.parse(guestsRaw) : [];
+    const index = guests.findIndex((item) =>
+      item.username.toLowerCase() === String(user.username).toLowerCase()
+    );
+    if (index >= 0) {
+      guests[index] = { ...guests[index], playerId: user.playerId };
+      localStorage.setItem('local_guest_accounts_v2', JSON.stringify(guests));
+    }
+  }
+
+  return user;
 }
 
 // [3.0:L5] BEGIN
@@ -267,7 +296,7 @@ function handleRegisterGuest(e) {
   const guests = raw ? JSON.parse(raw) : [];
   const idx = guests.findIndex(g => g.username.toLowerCase() === username.toLowerCase());
 
-  const newAcc = { username, password, displayName, role: 'guest', avatar: selectedRegAvatar };
+  const newAcc = { username, password, displayName, role: 'guest', avatar: selectedRegAvatar, playerId: createPlayerId() };
   if (idx === -1) guests.push(newAcc);
   else guests[idx] = newAcc;
 
@@ -351,7 +380,12 @@ function createHostRoom() {
   const maxQ = parseInt(document.getElementById('maxQuestionsInput').value) || 8;
   const duration = parseInt(document.getElementById('timerDurationInput').value) || 15;
 
+  clearInterval(timerInterval);
   if (peer) peer.destroy();
+  hostConnections = [];
+  roomState = null;
+  roomStateRevision = 0;
+  lastAppliedRoomRevision = 0;
   peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
 
   peer.on('open', () => {
@@ -379,15 +413,40 @@ function createHostRoom() {
   });
 
   peer.on('connection', (conn) => {
-    hostConnections.push(conn);
     conn.on('data', (data) => {
-      if (!roomState) return;
+      if (!roomState || !data || typeof data.type !== 'string') return;
+
       if (data.type === 'JOIN') {
         const u = data.user;
-        if (!roomState.players[u.username]) {
-          roomState.players[u.username] = {
-            username: u.username,
-            displayName: u.displayName,
+        const playerId = u && typeof u.playerId === 'string' ? u.playerId : '';
+        const username = u && typeof u.username === 'string' ? u.username.trim() : '';
+
+        if (!playerId || !username || !u || u.role !== 'guest') {
+          conn.send({
+            type: 'JOIN_REJECTED',
+            message: 'Thông tin người chơi không hợp lệ. Hãy đăng xuất và đăng nhập lại.'
+          });
+          return;
+        }
+
+        // Một playerId chỉ được điều khiển bởi một kết nối đang hoạt động.
+        const existingConnection = hostConnections.find((item) =>
+          item !== conn && item.open && item.playerId === playerId
+        );
+        if (existingConnection) {
+          conn.send({
+            type: 'JOIN_REJECTED',
+            message: 'Tài khoản này đã tham gia phòng trên một thiết bị/phiên khác.'
+          });
+          return;
+        }
+
+        if (!roomState.players[playerId]) {
+          roomState.players[playerId] = {
+            playerId,
+            username,
+            online: true,
+            displayName: String(u.displayName || username).slice(0, 60),
             avatar: u.avatar || roomState.avatars[0],
             stats: { study: 100, health: 100, finance: 100, character: 100 },
             effects: { shield: 0, doubleGain: false, halfGain: false, frozen: false, gamble: null },
@@ -400,23 +459,53 @@ function createHostRoom() {
             lastFeedback: '',
             eliminated: false
           };
+        } else {
+          // Reconnect cùng playerId: giữ nguyên điểm và trạng thái trận.
+          roomState.players[playerId].online = true;
         }
+
+        conn.playerId = playerId;
+        if (!hostConnections.includes(conn)) hostConnections.push(conn);
+        conn.send({ type: 'JOIN_ACCEPTED', playerId });
         broadcastRoomState();
-      } else if (data.type === 'UPDATE_AVATAR') {
-        if (roomState.players[data.username]) {
-          roomState.players[data.username].avatar = data.avatar;
+        return;
+      }
+
+      // Sau JOIN, danh tính được lấy từ chính kết nối PeerJS,
+      // không tin username/playerId do client tự gửi trong từng hành động.
+      const playerId = conn.playerId;
+      const player = playerId ? roomState.players[playerId] : null;
+      if (!player) return;
+
+      if (data.type === 'UPDATE_AVATAR') {
+        if (typeof data.avatar === 'string' && data.avatar.length <= 500000) {
+          player.avatar = data.avatar;
           broadcastRoomState();
         }
       } else if (data.type === 'ACTION') {
-        processGuestActionOnHost(data);
+        processGuestActionOnHost(data, playerId);
       } else if (data.type === 'RESOLVE_CARD') {
-        processCardResolutionOnHost(data);
+        processCardResolutionOnHost(data, playerId);
       } else if (data.type === 'EMOJI') {
-        spawnEmojiBubble(data.emojiId, data.displayName);
-        hostConnections.forEach(c => { if (c.open) c.send(data); });
+        const payload = {
+          type: 'EMOJI',
+          emojiId: data.emojiId,
+          displayName: player.displayName
+        };
+        spawnEmojiBubble(payload.emojiId, payload.displayName);
+        hostConnections.forEach((c) => {
+          if (c.open) c.send(payload);
+        });
       }
     });
-    conn.on('close', () => { hostConnections = hostConnections.filter(c => c !== conn); });
+
+    conn.on('close', () => {
+      hostConnections = hostConnections.filter((item) => item !== conn);
+      if (roomState && conn.playerId && roomState.players[conn.playerId]) {
+        roomState.players[conn.playerId].online = false;
+        broadcastRoomState();
+      }
+    });
   });
 
   peer.on('error', (err) => {
@@ -427,13 +516,18 @@ function createHostRoom() {
 }
 
 function broadcastRoomState() {
-  // Gửi bản sao sạch sang Guest (ẩn secretTurns)
-  const safeState = {
-    ...roomState,
-    sealInfo: roomState.sealInfo ? { sealHash: roomState.sealInfo.sealHash } : null
-  };
-  hostConnections.forEach(conn => {
-    if (conn.open) conn.send({ type: 'SYNC_STATE', state: safeState });
+  if (!roomState) return;
+
+  // Tạo snapshot độc lập cho mỗi broadcast; không gửi lịch Gacha bí mật.
+  const safeState = JSON.parse(JSON.stringify(roomState));
+  safeState.sealInfo = roomState.sealInfo
+    ? { sealHash: roomState.sealInfo.sealHash }
+    : null;
+  safeState.revision = ++roomStateRevision;
+
+  hostConnections = hostConnections.filter((conn) => conn.open);
+  hostConnections.forEach((conn) => {
+    conn.send({ type: 'SYNC_STATE', state: safeState });
   });
   renderUI();
 }
@@ -604,14 +698,15 @@ function applyInstantCard(player, card) {
   checkElimination(player);
 }
 
-function processCardResolutionOnHost(data) {
-  const caster = roomState.players[data.username];
-  const target = roomState.players[data.targetUsername];
-  if (!caster || !caster.pendingCard || !target) return;
+function processCardResolutionOnHost(data, casterPlayerId) {
+  const caster = roomState.players[casterPlayerId];
+  const target = roomState.players[data.targetPlayerId];
+  if (!caster || !caster.pendingCard || !target || target.eliminated) return;
+  if (!caster.pendingCard.allowSelf && target.playerId === casterPlayerId) return;
 
   const card = caster.pendingCard;
   caster.pendingCard = null;
-  const isSelf = caster.username === target.username;
+  const isSelf = caster.playerId === target.playerId;
 
   // Kiểm tra Đại Ma Khiên nếu đánh vào đối thủ
   if (!isSelf && target.effects.shield > 0) {
@@ -657,10 +752,10 @@ function processCardResolutionOnHost(data) {
 }
 
 // ==================== XỬ LÝ TRẢ LỜI CÂU HỎI & TRANH LUẬN ====================
-function processGuestActionOnHost(data) {
-  const player = roomState.players[data.username];
+function processGuestActionOnHost(data, playerId) {
+  const player = roomState.players[playerId];
   const q = roomState.currentQuestion;
-  if (!player || !q || player.answeredCurrent || player.eliminated || roomState.status !== 'playing') return;
+  if (!player || !q || !Number.isInteger(data.optIndex) || !q.options[data.optIndex] || player.answeredCurrent || player.eliminated || roomState.status !== 'playing') return;
 
   const reactionMs = Math.max(50, Date.now() - roomState.questionStartTime);
   player.lastReactionMs = reactionMs;
@@ -831,7 +926,16 @@ function joinHostRoom() {
   btn.innerText = 'Đang kết nối phòng ' + code + '...';
 
   const user = getCurrentUser();
+  if (!user || user.role !== 'guest' || !user.playerId) {
+    btn.disabled = false;
+    btn.innerText = 'Kết Nối Vào Phòng';
+    return alert('Không đọc được hồ sơ Guest. Hãy đăng xuất rồi đăng nhập lại.');
+  }
+
   if (peer) peer.destroy();
+  clientConn = null;
+  roomState = null;
+  lastAppliedRoomRevision = 0;
   peer = new Peer(PEER_CONFIG);
 
   peer.on('open', () => {
@@ -848,12 +952,32 @@ function joinHostRoom() {
       clearTimeout(timeout);
       btn.disabled = false;
       btn.innerText = 'Kết Nối Vào Phòng';
-      setConnBadge(true, '🟢 Phòng ' + code);
-      clientConn.send({ type: 'JOIN', user });
+      setConnBadge(true, '🟡 Đã kết nối, đang đăng ký...');
+      clientConn.send({
+        type: 'JOIN',
+        user: {
+          playerId: user.playerId,
+          username: user.username,
+          displayName: user.displayName,
+          role: user.role,
+          avatar: user.avatar
+        }
+      });
     });
 
     clientConn.on('data', (data) => {
-      if (data.type === 'SYNC_STATE') {
+      if (data.type === 'JOIN_REJECTED') {
+        setConnBadge(false, '🔴 Chưa vào phòng');
+        alert(data.message || 'Không thể tham gia phòng.');
+        roomState = null;
+        renderUI();
+      } else if (data.type === 'JOIN_ACCEPTED') {
+        setConnBadge(true, '🟢 Phòng ' + code);
+      } else if (data.type === 'SYNC_STATE') {
+        if (!data.state) return;
+        const incomingRevision = Number(data.state.revision || 0);
+        if (incomingRevision && incomingRevision < lastAppliedRoomRevision) return;
+        if (incomingRevision) lastAppliedRoomRevision = incomingRevision;
         roomState = data.state;
         renderUI();
       } else if (data.type === 'EMOJI') {
@@ -863,23 +987,36 @@ function joinHostRoom() {
 
     clientConn.on('close', () => {
       setConnBadge(false, '🔴 Mất kết nối');
-      alert('Quản trò đã đóng phòng!');
+      alert('Quản trò đã đóng phòng hoặc kết nối bị ngắt!');
       roomState = null;
       renderUI();
     });
+
+    clientConn.on('error', (err) => {
+      console.error('PeerJS guest connection error:', err);
+      btn.disabled = false;
+      btn.innerText = 'Kết Nối Vào Phòng';
+      setConnBadge(false, '🔴 Lỗi kết nối');
+    });
+  });
+
+  peer.on('error', (err) => {
+    btn.disabled = false;
+    btn.innerText = 'Kết Nối Vào Phòng';
+    setConnBadge(false, '🔴 Không kết nối');
+    alert('Lỗi PeerJS: ' + (err.type || 'unknown') + '. Kiểm tra mã phòng và kết nối mạng.');
   });
 }
 
 function sendGuestAction(optIndex) {
   if (!clientConn || !clientConn.open) return alert('Mất kết nối tới Quản trò!');
-  const user = getCurrentUser();
-  clientConn.send({ type: 'ACTION', username: user.username, optIndex });
+  if (!Number.isInteger(optIndex)) return;
+  clientConn.send({ type: 'ACTION', optIndex });
 }
 
-function sendCardTarget(targetUsername) {
+function sendCardTarget(targetPlayerId) {
   if (!clientConn || !clientConn.open) return;
-  const user = getCurrentUser();
-  clientConn.send({ type: 'RESOLVE_CARD', username: user.username, targetUsername });
+  clientConn.send({ type: 'RESOLVE_CARD', targetPlayerId });
 }
 
 function sendEmojiReaction(emojiId) {
@@ -887,9 +1024,8 @@ function sendEmojiReaction(emojiId) {
   const now = Date.now();
   if (now - lastEmojiSentAt < 2500) return; // Hồi chiêu 2.5s chống spam
   lastEmojiSentAt = now;
+  clientConn.send({ type: 'EMOJI', emojiId });
   const user = getCurrentUser();
-  const payload = { type: 'EMOJI', emojiId, displayName: user.displayName };
-  clientConn.send(payload);
   spawnEmojiBubble(emojiId, user.displayName);
 }
 
@@ -961,6 +1097,12 @@ function renderSidebarLeaderboard(containerId) {
             <span>⏱ ${(p.totalTimeMs / 1000).toFixed(1)}s</span>
             ${icons.length ? `<span>${icons.join(' ')}</span>` : ''}
           </div>
+          <div class="sb-sub" style="font-size:0.72rem; flex-wrap:wrap; gap:4px;">
+            <span>📚 ${p.stats.study}</span>
+            <span>❤️ ${p.stats.health}</span>
+            <span>💰 ${p.stats.finance}</span>
+            <span>🌟 ${p.stats.character}</span>
+          </div>
         </div>
         <div class="sb-score">${p.eliminated ? '💀' : p.total}</div>
       </div>
@@ -1023,6 +1165,8 @@ function renderAdminView() {
   dashBox.classList.remove('hidden');
 
   document.getElementById('adminRoomCode').innerText = roomState.code;
+  const playerCountEl = document.getElementById('adminPlayerCount');
+  if (playerCountEl) playerCountEl.innerText = `${Object.keys(roomState.players).length} đội tham gia`;
   document.getElementById('adminRoomProgress').innerText =
     `Tiến độ: ${roomState.askedIds.length}/${roomState.maxQuestions} câu | ${roomState.locked ? '🔒 Đã khóa số câu' : 'Mở'}`;
 
@@ -1101,6 +1245,7 @@ function renderAdminView() {
     return `
       <tr>
         <td><b>${p.displayName}</b></td>
+        <td><span class="badge ${p.online === false ? 'badge-offline' : 'badge-online'}">${p.online === false ? 'Ngoại tuyến' : 'Đang kết nối'}</span></td>
         <td>${p.stats.study}</td>
         <td>${p.stats.health}</td>
         <td>${p.stats.finance}</td>
@@ -1119,7 +1264,7 @@ function renderGuestView(user) {
   const joinBox = document.getElementById('guestJoinBox');
   const playBox = document.getElementById('guestPlayBox');
 
-  if (!roomState || !roomState.players[user.username]) {
+  if (!roomState || !roomState.players[user.playerId]) {
     joinBox.classList.remove('hidden');
     playBox.classList.add('hidden');
     return;
@@ -1128,7 +1273,7 @@ function renderGuestView(user) {
   joinBox.classList.add('hidden');
   playBox.classList.remove('hidden');
 
-  const player = roomState.players[user.username];
+  const player = roomState.players[user.playerId];
   document.getElementById('headerAvatar').src = player.avatar;
 
   // Lobby avatar picker
@@ -1137,7 +1282,7 @@ function renderGuestView(user) {
     lobbyAvtBox.classList.remove('hidden');
     renderAvatarPicker('guestAvatarPicker', player.avatar, (newAvt) => {
       if (clientConn && clientConn.open) {
-        clientConn.send({ type: 'UPDATE_AVATAR', username: user.username, avatar: newAvt });
+        clientConn.send({ type: 'UPDATE_AVATAR', avatar: newAvt });
       }
     });
   } else {
@@ -1170,15 +1315,15 @@ function renderGuestView(user) {
     gachaArea.classList.remove('hidden');
     if (player.pendingCard) {
       const c = player.pendingCard;
-      const targets = Object.values(roomState.players).filter(t => !t.eliminated && (c.allowSelf || t.username !== player.username));
+      const targets = Object.values(roomState.players).filter(t => !t.eliminated && (c.allowSelf || t.playerId !== player.playerId));
       gachaArea.innerHTML = `
         <span class="gacha-type-tag ${c.deck === 'Cơ Hội' ? 'tag-chance' : 'tag-fate'}">THẺ ${c.deck}</span>
         <h3 style="margin: 4px 0;">🃏 ${c.name}</h3>
         <p style="font-size: 0.9rem; margin-bottom: 12px;">${c.desc}</p>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
           ${targets.map(t => `
-            <button class="btn-warning btn-sm" onclick="sendCardTarget('${t.username}')">
-              🎯 Chọn: ${t.username === player.username ? 'Chính mình' : t.displayName}
+            <button class="btn-warning btn-sm" onclick="sendCardTarget('${t.playerId}')">
+              🎯 Chọn: ${t.playerId === player.playerId ? 'Chính mình' : t.displayName}
             </button>
           `).join('')}
         </div>

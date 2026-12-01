@@ -198,7 +198,9 @@ function showRickrollFallbackLink() {
   fallbackLink.target = "_blank";
   fallbackLink.rel = "noopener noreferrer";
   fallbackLink.className = "gv-reward-fallback-link";
-  
+  fallbackLink.textContent = "🎬 Mở video trên YouTube";
+  fallbackLink.setAttribute("aria-label", "Mở video Rick Astley trên YouTube");
+
 
   rewardButton.insertAdjacentElement("afterend", fallbackLink);
 }
@@ -208,13 +210,18 @@ function openRickroll() {
    * window.open phải được gọi trực tiếp trong user gesture
    * để giảm khả năng bị trình duyệt chặn popup.
    */
-  const popup = window.open(
-    RICKROLL_URL,
-    "_blank",
-    "noopener,noreferrer"
-  );
+  // Không truyền feature "noopener" ở đây vì window.open() sẽ trả về null
+  // ngay cả khi tab đã mở thành công. Mở trực tiếp trong click handler,
+  // sau đó tách opener để tab YouTube không điều khiển được trang GameVV.
+  const popup = window.open(RICKROLL_URL, "_blank");
 
   if (popup) {
+    try {
+      popup.opener = null;
+    } catch (error) {
+      console.warn("Không thể tách window.opener:", error);
+    }
+
     markRickrollAsOpened();
 
     showToast(

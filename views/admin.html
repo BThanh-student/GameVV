@@ -1,0 +1,157 @@
+<div class="hidden" id="adminScreen">
+<!-- Bước thiết lập phòng trước khi mở -->
+<div class="card" id="adminCreateRoom" style="max-width: 640px; margin: 16px auto;">
+<h2>🎮 Thiết Lập Phòng Thi Đấu (Quản Trò)</h2>
+<div class="grid-2">
+<div>
+<label>
+              Số câu hỏi chính thức (Khóa cứng khi bắt đầu):
+            </label>
+<input id="maxQuestionsInput" max="25" min="4" type="number" value="8"/>
+</div>
+<div>
+<label>Thời gian mỗi câu (Giây):</label>
+<select id="timerDurationInput">
+<option selected="" value="15">
+                15 giây (Nhanh - Kịch tính)
+              </option>
+<option value="20">20 giây (Tiêu chuẩn)</option>
+<option value="30">30 giây (Thảo luận sâu)</option>
+</select>
+</div>
+</div>
+<label>
+          Tải thêm Avatar cho Guest chọn (Tùy chọn, tự động nén nhẹ):
+        </label>
+<input accept="image/*" id="avatarUploadInput" multiple="" onchange="handleAvatarUpload(event)" type="file"/>
+<div class="avatar-grid" id="adminAvatarPreview"></div>
+<button class="btn-success" id="btnCreateRoom" onclick="createHostRoom()" style="width: 100%; margin-top: 8px;">
+          + Mở Phòng &amp; Sinh Mã
+        </button>
+</div>
+<!-- Màn hình điều khiển trận đấu -->
+<div class="hidden" id="adminDashboard">
+<!-- Thanh trạng thái trên cùng -->
+<div class="card" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+<div>
+<span style="color: var(--muted);">Mã phòng:</span>
+<span id="adminRoomCode" style="font-size: 1.8rem; font-weight: 800; color: #38bdf8; letter-spacing: 4px; margin-left: 6px;"></span>
+<span class="badge" id="adminRoomProgress" style="margin-left: 10px;"></span>
+<span class="badge" id="adminPlayerCount" style="margin-left: 6px;">0 đội tham gia</span>
+<span class="badge badge-seal" id="adminSealBadge" style="margin-left: 6px;">
+              ⚠️ Chưa xáo bài Gacha
+            </span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+<button class="btn-purple" id="btnSealDeck" onclick="hostSealAndShuffle()">
+              🎲 Xáo Bài &amp; Niêm Phong
+            </button>
+<button class="btn-success" id="btnStartGame" onclick="hostStartGame()">
+              ▶ Bắt Đầu (Khóa số câu)
+            </button>
+<button class="btn-cyan hidden" id="btnTieBreaker" onclick="hostTriggerTieBreaker()">
+              ⚡ Mở Câu Phụ (Hòa Điểm)
+            </button>
+<button class="btn-warning" onclick="hostEndGame()">
+              🏁 Tổng Kết
+            </button>
+<button class="btn-danger" onclick="hostCloseRoom()">
+              Đóng
+            </button>
+</div>
+</div>
+<div class="arena-layout">
+<!-- Cột trái: Điều khiển câu hỏi & Live monitor -->
+<div>
+<div class="grid-2">
+<!-- Kho câu hỏi -->
+<div class="card">
+<h3>📋 Kho Câu Hỏi</h3>
+<p id="qLockNotice" style="font-size: 0.82rem; color: var(--muted);">
+                  Bấm "Phát câu này" để đẩy câu hỏi và chạy đồng hồ.
+                </p>
+<div id="adminQuestionList" style="max-height: 360px; overflow-y: auto;"></div>
+<div id="adminAddQBox">
+<hr style="border-color: #263552; margin: 14px 0;"/>
+<h4>
+                    ➕ Thêm câu hỏi (Chỉ mở trước khi Bắt đầu)
+                  </h4>
+<select id="newQType">
+<option value="scenario">
+                      Tình huống (Cộng/Trừ 4 chỉ số)
+                    </option>
+<option value="debate">
+                      Tranh luận (Vote +5, Chấm +10/+2/0)
+                    </option>
+<option value="quiz">
+                      Trắc nghiệm kiến thức
+                    </option>
+</select>
+<input id="newQText" placeholder="Nội dung câu hỏi..." type="text"/>
+<div class="grid-2" style="gap: 8px;">
+<input id="newQOptA" placeholder="Phương án A (Tích cực)" type="text"/>
+<input id="newQOptB" placeholder="Phương án B (Tiêu cực)" type="text"/>
+</div>
+<button class="btn-outline" onclick="hostAddQuestion()" style="width: 100%;">
+                    Lưu vào kho
+                  </button>
+</div>
+</div>
+<!-- Trạng thái câu hiện tại -->
+<div class="card">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+<h3 style="margin: 0;">📡 Đang Trình Chiếu</h3>
+<div class="timer-pill hidden" id="adminTimerDisplay">
+                    ⏱ 15s
+                  </div>
+</div>
+<div id="adminCurrentQBox" style="color: var(--muted);">
+                  Hãy bấm <b>Xáo Bài &amp; Niêm Phong</b> sau đó chọn câu
+                  hỏi đầu tiên.
+                </div>
+<div class="gacha-box hidden" id="adminGachaBanner" style="margin-top: 12px;">
+<span class="gacha-type-tag tag-fate">
+                    🎲 SỰ KIỆN GACHA ĐANG DIỄN RA
+                  </span>
+<p style="font-size: 0.9rem; margin: 6px 0 12px;">
+                    Các đội đang bốc thẻ Cơ Hội / Khí Vận ngẫu nhiên trên
+                    điện thoại!
+                  </p>
+<button class="btn-success btn-sm" onclick="hostProceedAfterGacha()">
+                    Tiếp tục mở câu hỏi lượt này ➔
+                  </button>
+</div>
+<div class="hidden" id="adminVoteChart" style="margin-top: 14px;"></div>
+</div>
+</div>
+<!-- Bảng theo dõi chi tiết & Chỉ số Fairplay -->
+<div class="card" style="overflow-x: auto;">
+<h3>
+                ⏱ Bảng Theo Dõi Chi Tiết &amp; Thời Gian Phản Xạ (Fairplay)
+              </h3>
+<table>
+<thead>
+<tr>
+<th>Đội / Người chơi</th>
+<th>Kết nối</th>
+<th>Học</th>
+<th>Khỏe</th>
+<th>Tiền</th>
+<th>Nhân cách</th>
+<th>Hiệu ứng</th>
+<th>Câu này</th>
+<th>Tổng TG (Fairplay)</th>
+</tr>
+</thead>
+<tbody id="adminPlayerTable"></tbody>
+</table>
+</div>
+</div>
+<!-- Cột phải: Bảng xếp hạng bên hông -->
+<div class="card">
+<h3>🏆 Bảng Xếp Hạng Trực Tiếp</h3>
+<div id="adminSidebarLeaderboard"></div>
+</div>
+</div>
+</div>
+</div>

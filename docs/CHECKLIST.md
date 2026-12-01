@@ -26,7 +26,7 @@
 - [ ] Tạo phòng và lấy mã 4 ký tự.
 - [ ] Đăng nhập/đăng ký Guest trên thiết bị khác.
 - [ ] Guest vào phòng thành công.
-- [ ] Admin xoá bài Nim Phong.
+- [ ] Admin xáo bài và niêm phong bộ thẻ.
 - [ ] Admin bắt đầu khảo sát.
 - [ ] Câu hỏi tình huống hoạt động.
 - [ ] Câu hỏi tranh luận và vote hoạt động.

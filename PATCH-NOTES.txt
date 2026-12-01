@@ -1,0 +1,18 @@
+GAMEVV - REVIEW PATCH NOTES
+
+Da sua trong ban review nay:
+1. index.html: bo 5 stylesheet link dang tro den file khong ton tai; bo favicon.ico link vi zip khong co favicon.ico.
+2. js/features/celebration.js: them noi dung hien thi cho link fallback Rickroll; sua cach goi window.open de co the phan biet popup bi chan va popup mo thanh cong, dong thoi tach window.opener sau khi mo.
+3. README.md: cap nhat theo kien truc index shell + views/*.html + js/bootstrap.js.
+4. tools/verify-lift.mjs: chuyen thanh lenh tuong thich, goi bo kiem tra modular moi.
+5. tools/verify-modular.mjs: them kiem tra tinh day du file, duong dan, view root, ID trung va ID JS tham chieu.
+6. docs/CHECKLIST.md: sua mot loi go “Nim Phong”.
+
+Khong sua js/legacy.js, cac file gameplay, PeerJS, tinh diem, luat choi hoac du lieu game.
+
+Luu y:
+- Zip nay khong kem thu muc .git de tranh ghi de lich su Git cua ban.
+- Hay giai nen/copy cac file vao thu muc GameVV hien tai, chon ghi de file cung ten; giu nguyen .git.
+- Thu muc assets/emojis chua co trong ban zip nay; game co fallback emoji Unicode. Neu muon anh WebP, copy assets/emojis tu ban cu vao.
+- Da chay kiem tra tinh (Node syntax + verify-modular): 0 loi, 1 luu y assets/emojis chua co.
+- Chua kiem thu thuc te multiplayer/PeerJS giua hai thiet bi.

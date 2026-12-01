@@ -1,0 +1,117 @@
+<div class="hidden" id="guestScreen">
+<!-- Nhập mã phòng -->
+<div class="card" id="guestJoinBox" style="max-width: 460px; margin: 24px auto; text-align: center;">
+<h2>🎟️ Tham Gia Hành Trình</h2>
+<p style="color: var(--muted);">
+          Nhập mã phòng 4 ký tự trên màn hình Quản trò
+        </p>
+<input id="joinCodeInput" maxlength="4" placeholder="VD: A1B2" style="text-align: center; font-size: 1.6rem; text-transform: uppercase; letter-spacing: 5px;" type="text"/>
+<button class="btn-success" id="btnJoinRoom" onclick="joinHostRoom()" style="width: 100%;">
+          Kết Nối Vào Phòng
+        </button>
+</div>
+<!-- Màn hình chơi chính của Guest -->
+<div class="hidden" id="guestPlayBox">
+<div class="arena-layout">
+<!-- Cột chính (70%) -->
+<div>
+<!-- Thanh mốc tuổi -->
+<div class="timeline" id="ageTimeline">
+<div class="age-node" data-age="0">16 Tuổi</div>
+<div>➔</div>
+<div class="age-node" data-age="1">18 Tuổi</div>
+<div>➔</div>
+<div class="age-node" data-age="2">22 Tuổi</div>
+<div>➔</div>
+<div class="age-node" data-age="3">25 Tuổi</div>
+<div>➔</div>
+<div class="age-node" data-age="4">30 Tuổi</div>
+</div>
+<div class="alert-danger hidden" id="eliminatedBanner">
+              ⚠️ <b>BẠN ĐÃ GỤC NGÃ TRƯỚC CÁM DỖ!</b> Một chỉ số sinh tồn đã
+              chạm mức 0. Bạn vẫn có thể xem trực tiếp và thả Emoji nhưng
+              không thể nhận thêm điểm.
+            </div>
+<!-- 4 Chỉ số sinh tồn -->
+<div class="grid-4" style="margin-bottom: 16px;">
+<div class="stat-box">
+<div class="stat-header">
+<span>📚 Học tập</span>
+<b id="val-study">100</b>
+</div>
+<div class="progress-bg">
+<div class="progress-fill" id="bar-study" style="width: 100%; background: var(--primary);"></div>
+</div>
+</div>
+<div class="stat-box">
+<div class="stat-header">
+<span>❤️ Sức khỏe</span>
+<b id="val-health">100</b>
+</div>
+<div class="progress-bg">
+<div class="progress-fill" id="bar-health" style="width: 100%; background: var(--success);"></div>
+</div>
+</div>
+<div class="stat-box">
+<div class="stat-header">
+<span>💰 Tài chính</span>
+<b id="val-finance">100</b>
+</div>
+<div class="progress-bg">
+<div class="progress-fill" id="bar-finance" style="width: 100%; background: var(--warning);"></div>
+</div>
+</div>
+<div class="stat-box">
+<div class="stat-header">
+<span>🌟 Nhân cách</span>
+<b id="val-character">100</b>
+</div>
+<div class="progress-bg">
+<div class="progress-fill" id="bar-character" style="width: 100%; background: var(--purple);"></div>
+</div>
+</div>
+</div>
+<!-- Đổi Avatar trong phòng chờ -->
+<div class="card hidden" id="guestLobbyAvatarBox">
+<h4 style="margin-bottom: 6px;">
+                🖼️ Đổi Avatar đội của bạn:
+              </h4>
+<div class="avatar-grid" id="guestAvatarPicker" style="margin-bottom: 0;"></div>
+</div>
+<!-- Khung Gacha Thẻ Cơ Hội / Khí Vận -->
+<div class="gacha-box hidden" id="guestGachaCardArea" style="margin-bottom: 16px;"></div>
+<!-- Khung Câu Hỏi Chính -->
+<div class="card">
+<div id="guestWaitingText" style="text-align: center; padding: 28px; color: var(--muted);">
+                ⏳ Đã vào phòng thành công! Đang chờ Quản trò xáo bài và phát
+                câu hỏi...
+              </div>
+<div class="hidden" id="guestActiveQ">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px;">
+<span class="badge" id="guestQBadge"></span>
+<div class="timer-pill" id="guestTimerDisplay">
+                    ⏱ 15s
+                  </div>
+</div>
+<h2 id="guestQTitle" style="font-size: 1.12rem; line-height: 1.45;"></h2>
+<div id="guestOptionsArea"></div>
+<div id="guestFeedback" style="margin-top: 12px; font-weight: bold; color: #38bdf8; line-height: 1.5;"></div>
+<div class="hidden" id="guestDebateChart" style="margin-top: 14px;"></div>
+</div>
+</div>
+<!-- Thanh Emoji Bong Bóng Messenger (.webp) -->
+<div class="emoji-dock">
+<span style="font-size: 0.8rem; color: var(--muted); font-weight: 600;">
+                Cà khịa:
+              </span>
+<div id="emojiButtonsContainer" style="display: flex; gap: 6px;"></div>
+</div>
+</div>
+<!-- Cột bên hông (30%): Bảng Xếp Hạng Trực Tiếp -->
+<div class="card">
+<h3>🏆 Bảng Xếp Hạng</h3>
+<div id="guestSidebarLeaderboard"></div>
+</div>
+</div>
+</div>
+</div>

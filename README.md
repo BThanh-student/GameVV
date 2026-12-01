@@ -1,74 +1,82 @@
-# Đường Đua Tương Lai – Hành Trình Tuổi Trẻ
+# GameVV – Đường Đua Tương Lai
 
-**Trạng thái:** Bước 0 + Bước 3.0 (lift-and-shift) đã xong. Chờ bạn kiểm tra trước khi sang Bước 3.1.
+GameVV là website trò chơi học tập nhiều người chơi, chạy trên HTML/CSS/JavaScript thuần và PeerJS.
 
-Mục tiêu tổng thể: tái cấu trúc thành kiến trúc module ES Modules, **không đổi giao diện, không đổi nội dung câu hỏi, không đổi quy tắc tính điểm, vẫn dùng PeerJS**. Các thay đổi gameplay chỉ làm ở Bước 5 sau khi bạn duyệt.
+## 1. Cách chạy
 
-## 1. Chạy dự án
+Không mở `index.html` bằng `file://`, vì `js/bootstrap.js` dùng `fetch()` để tải các mảnh giao diện trong `views/`.
 
-ES Modules **không chạy khi mở trực tiếp file** (`file://`). Dùng một trong các cách:
+Có thể chạy bằng:
 
-- VS Code → extension **Live Server** → *Open with Live Server*
-- `npx serve .`
-- `python -m http.server 8080` rồi mở `http://localhost:8080`
+- VS Code → Live Server → Open with Live Server.
+- `python -m http.server 8080` rồi mở `http://localhost:8080`.
+- `npx serve .`.
 
-Máy cần có internet (PeerJS tải từ CDN, kết nối dùng STUN của Google). Mở Admin và Guest ở 2 tab hoặc 2 thiết bị khác nhau.
+Cần Internet để tải PeerJS và Font Awesome từ CDN, đồng thời để PeerJS thiết lập kết nối mạng.
 
-## 2. Thiết lập lần đầu (3 việc)
+## 2. Cấu trúc hiện tại
 
-1. Chép thư mục `assets/` (các emoji `.webp`) từ dự án cũ vào cạnh `index.html`.
-2. Chép `index.html` **cũ của bạn** vào `legacy/index.original.html` (giữ nguyên, không sửa gì).
-3. Chạy `node tools/verify-lift.mjs` (cần Node 18+). Kết quả mong đợi: tất cả dòng đều `[ĐẠT]`.
-
-Ghi chú: khi mở `legacy/index.original.html` qua server, đường dẫn `assets/emojis/...` được tính từ thư mục `legacy/` nên không tìm thấy ảnh; các nút emoji sẽ hiện ký tự Unicode dự phòng. Đó là bình thường, chỉ ảnh hưởng thanh emoji.
-
-## 3. Cấu trúc hiện tại
-
-```
-duong-dua-tuong-lai/
-├── index.html                  # markup giữ nguyên; nạp 4 file CSS + js/legacy.js (module)
-├── assets/emojis/*.webp        # bạn tự chép vào (mục 2, việc 1)
-├── legacy/index.original.html  # bản gốc của bạn (mục 2, việc 2) — chưa xóa
+```text
+GameVV/
+├── index.html                    # Khung HTML chung, header, container và các vị trí chèn view
+├── views/
+│   ├── auth.html                 # Đăng nhập / đăng ký Guest
+│   ├── admin.html                # Giao diện Admin – Quản trò
+│   ├── guest.html                # Giao diện Guest – Người chơi
+│   └── leaderboard.html          # Tổng kết và bảng xếp hạng cuối trận
 ├── css/
-│   ├── base.css                # biến màu, reset, body, header, container, tiêu đề
-│   ├── layout.css              # lưới + media query
-│   ├── components.css          # card, input, button, badge, tabs, table, .hidden, alert
-│   └── features.css            # avatar, chỉ số, timeline, đồng hồ, đáp án, gacha, emoji, bảng xếp hạng, tranh luận
+│   ├── variables.css             # Design tokens / biến màu
+│   ├── base.css                  # Reset và nền tảng
+│   ├── layout.css                # Bố cục và lưới
+│   ├── components.css            # Card, nút, input, badge, table...
+│   ├── features.css              # Thành phần gameplay
+│   ├── animations.css            # Animation dùng chung
+│   ├── polish.css                # Lớp tinh chỉnh UI/UX
+│   └── celebration.css           # Giao diện hiệu ứng / phần thưởng
 ├── js/
-│   └── legacy.js               # toàn bộ JS cũ dạng module — sẽ được tách dần ở 3.1 → 3.8
-├── docs/CHECKLIST.md           # checklist 16 tính năng + so sánh giao diện
-└── tools/verify-lift.mjs       # đối chiếu tự động với bản gốc
+│   ├── bootstrap.js              # Tải views, chèn DOM, rồi khởi chạy các module game
+│   ├── legacy.js                 # Logic game hiện tại; chưa tách nhỏ các module
+│   └── features/
+│       └── celebration.js        # Toast, confetti và Rickroll Easter Egg
+├── assets/                       # Tùy chọn: emoji .webp; nếu thiếu sẽ dùng emoji Unicode dự phòng
+├── docs/
+│   └── CHECKLIST.md              # Checklist kiểm thử gameplay và giao diện
+├── legacy/
+│   └── CHEP-FILE-GOC-VAO-DAY.txt # Ghi chú lưu bản gốc (nếu cần)
+├── tools/
+│   ├── verify-lift.mjs           # Lệnh kiểm tra cấu trúc modular hiện tại
+│   └── verify-modular.mjs        # Bộ kiểm tra cấu trúc, đường dẫn và ID
+└── README.md
 ```
 
-Thứ tự nạp CSS: `base → layout → components → features` (giữ đúng thứ tự ưu tiên như khi còn một khối `<style>`).
+## 3. Thứ tự khởi chạy
 
-## 4. Bước 3.0 đã đổi gì (chỉ 3 thứ)
+1. `index.html` tải CSS và nạp `js/bootstrap.js` dưới dạng ES Module.
+2. `bootstrap.js` tải bốn file `views/*.html` bằng `fetch()`.
+3. Sau khi tải đủ, các view được chèn vào đúng vị trí trong DOM.
+4. `bootstrap.js` mới import `js/legacy.js`; vì vậy các ID mà logic cũ truy cập đã tồn tại.
+5. Sau đó import `js/features/celebration.js` để gắn hiệu ứng và nút phần thưởng.
 
-| # | Thay đổi | Vị trí |
-|---|---|---|
-| 1 | Tách `<style>` thành 4 file CSS (nội dung từng luật giữ nguyên) và `<script>` thành `js/legacy.js` | `index.html`, `css/*`, `js/legacy.js` |
-| 2 | Cầu nối tạm: gắn 21 hàm lên `window` để `onclick/onsubmit/onchange` vẫn gọi được (module không tạo biến toàn cục). Xóa ở Bước 3.8 | `legacy.js`, vùng `[3.0:BRIDGE]` |
-| 3 | Sửa lỗi **L5**: `arguments.callee` trong `switchAuthTab` ném `TypeError` ở chế độ module và làm ẩn cả 2 form khi chọn avatar lần thứ hai | `legacy.js`, vùng `[3.0:L5]` |
+Các file trong `views/` là **mảnh giao diện**, không phải trang HTML độc lập. Không mở trực tiếp từng file trong `views/`.
 
-Mọi thứ khác trong `legacy.js` là bản sao nguyên văn của script gốc (đã bỏ thụt lề 2 ký tự). Ba vùng trên được đánh dấu bằng comment `// [3.0:...] BEGIN/END` để `verify-lift.mjs` gỡ ra và so phần còn lại với bản gốc.
+## 4. Nguyên tắc khi chỉnh sửa
 
-## 5. Cố ý chưa làm ở bước này
+- Giữ nguyên các ID đang được `legacy.js` dùng, trừ khi cập nhật đồng bộ toàn bộ nơi tham chiếu.
+- Giữ các hàm cầu nối trên `window` trong `legacy.js` khi markup còn dùng `onclick`, `onsubmit` hoặc `onchange` nội tuyến.
+- Không thay đổi luật chơi, tính điểm, trạng thái phòng hoặc giao thức PeerJS khi chỉ nâng cấp giao diện.
+- Giữ giao diện Admin hiện tại; các nâng cấp Guest nên triển khai riêng trong phạm vi `views/guest.html` và module CSS/JS liên quan.
+- Rickroll chỉ được mở sau thao tác bấm nút của Admin/Host; không tự mở trên thiết bị Guest.
 
-Các lỗi đã liệt kê ở phần phân tích (L1 XSS, L2 lộ đáp án, L3 giả mạo người gửi, L4 kiểm tra payload, L6 mật khẩu…) **vẫn còn nguyên**, vì bước này chỉ chuyển nơi chứa code. Chúng được sửa ở bước tạo module tương ứng (3.3 network, 3.4 auth/room…), còn các mục "Cần duyệt" gom vào Bước 5.
+## 5. Kiểm tra nhanh
 
-## 6. Lộ trình
+Chạy từ thư mục gốc GameVV:
 
-| Bước | Nội dung | Trạng thái |
-|---|---|---|
-| 0 | Khung dự án, checklist, công cụ đối chiếu | xong |
-| 3.0 | Lift-and-shift (tách CSS/JS, cầu nối `window`, sửa L5) | xong, chờ bạn kiểm tra |
-| 3.1 | `config` + `data` + `utils` | chưa |
-| 3.2 | `core` (store, eventBus, ranking, timer, playerFactory, scoreEngine giữ nguyên hành vi) | chưa |
-| 3.3 | `network` | chưa |
-| 3.4 | `features/auth` + `features/room` | chưa |
-| 3.5 | `features/cards` + `features/gacha` | chưa |
-| 3.6 | `features/debate` | chưa |
-| 3.7 | `features/gameplay` + `features/reactions` | chưa |
-| 3.8 | `ui` (thay `onclick` bằng `data-action`, xóa `legacy.js`) | chưa |
-| 4 | Tích hợp và kiểm tra toàn bộ | chưa |
-| 5 | Đổi gameplay theo mục 4 của yêu cầu (commit riêng) | chưa |
+```bash
+node tools/verify-lift.mjs
+```
+
+Lệnh này kiểm tra file view, đường dẫn CSS/JS, ID trùng và các ID tĩnh mà `legacy.js` tham chiếu. Đây là kiểm tra tĩnh; vẫn cần chạy Live Server để kiểm thử đăng nhập, tạo phòng, PeerJS, gameplay và tổng kết trên trình duyệt.
+
+## 6. Tài nguyên emoji
+
+Nếu muốn dùng ảnh emoji `.webp`, chép thư mục `assets/emojis/` từ bản dự án cũ vào cạnh `index.html`. Nếu không có, `legacy.js` tự thay ảnh lỗi bằng emoji Unicode dự phòng; gameplay không phụ thuộc vào bộ ảnh này.

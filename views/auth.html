@@ -1,0 +1,42 @@
+<div class="card" id="authScreen" style="max-width: 500px; margin: 24px auto;">
+<div class="tabs">
+<button class="tab-btn active" id="tabLogin" onclick="switchAuthTab('login')">
+          Đăng nhập
+        </button>
+<button class="tab-btn" id="tabRegister" onclick="switchAuthTab('register')">
+          Tạo tài khoản Guest
+        </button>
+</div>
+<form id="loginForm" onsubmit="handleLogin(event)">
+<h3>Đăng nhập hệ thống</h3>
+<label>Tên đăng nhập</label>
+<input id="loginUser" placeholder="Nhập username..." required="" type="text"/>
+<label>Mật khẩu</label>
+<input id="loginPass" placeholder="Nhập mật khẩu..." required="" type="password"/>
+<div style="display: flex; gap: 10px;">
+<button style="flex: 1;" type="submit">Đăng nhập</button>
+<button class="btn-purple" onclick="quickFillAdmin()" type="button">
+            Điền nhanh Admin
+          </button>
+</div>
+<p style="font-size: 0.83rem; color: var(--muted); margin-top: 12px;">
+          * Quản trò mặc định: <b>admin</b> / <b>123456</b><br/>
+          * Đội chơi: Chuyển qua tab <b>Tạo tài khoản Guest</b> để lập tài
+          khoản &amp; chọn Avatar.
+        </p>
+</form>
+<form class="hidden" id="registerForm" onsubmit="handleRegisterGuest(event)">
+<h3>Tạo tài khoản Đội Chơi (Guest)</h3>
+<label>Tên hiển thị / Tên Đội</label>
+<input id="regDisplay" placeholder="VD: Nhóm 1 - Bản Lĩnh" required="" type="text"/>
+<label>Tên đăng nhập (Tự đặt)</label>
+<input id="regUser" placeholder="VD: nhom1, team2..." required="" type="text"/>
+<label>Mật khẩu (Bỏ trống mặc định là 123)</label>
+<input id="regPass" placeholder="Mặc định: 123" type="password"/>
+<label>Chọn Avatar đại diện:</label>
+<div class="avatar-grid" id="regAvatarPicker"></div>
+<button class="btn-success" style="width: 100%;" type="submit">
+          Tạo tài khoản &amp; Vào chơi
+        </button>
+</form>
+</div>

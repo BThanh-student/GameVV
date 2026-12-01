@@ -1,0 +1,32 @@
+<div class="card hidden" id="leaderboardScreen" style="overflow-x: auto;">
+<h2>🏆 TỔNG KẾT HÀNH TRÌNH TUỔI 30</h2>
+<p style="color: var(--muted);">
+        Xếp hạng dựa trên Tổng điểm 4 chỉ số. Nếu bằng tổng điểm, xét chỉ số
+        phụ <b>Thời gian phản xạ nhanh hơn (Fairplay)</b>.
+      </p>
+<table>
+<thead>
+<tr>
+<th>Hạng</th>
+<th>Đội / Người chơi</th>
+<th>Học</th>
+<th>Khỏe</th>
+<th>Tiền</th>
+<th>Nhân cách</th>
+<th>Tổng điểm</th>
+<th>TG Fairplay</th>
+<th>Danh hiệu</th>
+</tr>
+</thead>
+<tbody id="finalLeaderboardBody"></tbody>
+</table>
+<div class="hidden" id="adminLeaderboardActions" style="margin-top: 20px; text-align: right;">
+<button class="btn-outline" onclick="hostResumeGame()">
+    Quay lại điều khiển
+  </button>
+<button class="gv-reward-button" id="gvRewardButton" type="button">
+<span aria-hidden="true" class="gv-reward-icon">🎁</span>
+<span class="gv-reward-label">NHẬN PHẦN THƯỞNG</span>
+</button>
+</div>
+</div>
