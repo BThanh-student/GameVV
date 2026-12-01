@@ -198,7 +198,7 @@ function showRickrollFallbackLink() {
   fallbackLink.target = "_blank";
   fallbackLink.rel = "noopener noreferrer";
   fallbackLink.className = "gv-reward-fallback-link";
-  fallbackLink.textContent = "Mở phần thưởng đặc biệt trên YouTube";
+  
 
   rewardButton.insertAdjacentElement("afterend", fallbackLink);
 }
