@@ -1,0 +1,28 @@
+:root {
+  /* Backgrounds */
+  --bg-deep: #070b16;
+  --bg: #0c1224;
+  --card: rgba(22, 30, 52, 0.85);
+  --card-solid: #151e34;
+  --card-hover: #1c2744;
+  
+  /* Accents – năng động nhưng không chói */
+  --primary: #22d3ee;          /* cyan năng lượng */
+  --primary-glow: rgba(34, 211, 238, 0.35);
+  --accent: #f472b6;           /* pink highlight / thưởng */
+  --accent-glow: rgba(244, 114, 182, 0.3);
+  --purple: #a78bfa;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  
+  /* Text */
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --dim: #64748b;
+  
+  /* Borders & effects */
+  --border: rgba(148, 163, 184, 0.15);
+  --glow-cyan: 0 0 20px rgba(34, 211, 238, 0.25);
+  --glow-pink: 0 0 18px rgba(244, 114, 182, 0.25);
+}

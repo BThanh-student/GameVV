@@ -2,37 +2,50 @@
 /**
  * tools/verify-lift.mjs — đối chiếu Bước 3.0 (lift-and-shift) với file gốc.
  *
- * Cách dùng (từ thư mục gốc dự án, cần Node 18+):
- *     node tools/verify-lift.mjs                      # đọc legacy/index.original.html
- *     node tools/verify-lift.mjs đường/dẫn/file.html  # hoặc chỉ định file gốc
+ * Cách dùng:
+ *   node tools/verify-lift.mjs
+ *   node tools/verify-lift.mjs legacy/index.original.html
  *
- * Kiểm tra 4 thứ, in [ĐẠT] / [LỆCH] cho từng mục:
- *   1. <head>      : giống bản gốc (trừ <style> được thay bằng 4 thẻ <link>).
- *   2. CSS         : tập hợp các khối luật CSS của 4 file css/ trùng khớp với <style> gốc
- *                    (không phụ thuộc thứ tự, bỏ qua comment và khoảng trắng).
- *   3. Markup <body>: giống bản gốc đến từng ký tự (bỏ qua khoảng trắng thừa).
- *   4. JavaScript  : js/legacy.js sau khi gỡ 3 vùng "[3.0:HEADER|L5|BRIDGE]" và đặt lại đoạn
- *                    switchAuthTab nguyên bản thì phải trùng khớp với <script> gốc
- *                    (bỏ qua thụt lề và dòng trống). Nếu lệch, in các dòng khác nhau.
+ * Kiểm tra:
+ *   1. <head>: giống gốc, trừ <style> được thay bằng CSS links.
+ *   2. CSS gốc: các khối CSS gốc phải còn nguyên trong css/base|layout|components|features.
+ *   3. Markup <body>: giống bản gốc.
+ *   4. JavaScript: js/legacy.js phải khớp script gốc, trừ 3 vùng [3.0].
  *
- * Thoát với mã 0 nếu cả 4 đạt, 1 nếu có lệch, 2 nếu thiếu file.
+ * File nâng cấp UI được phép tồn tại:
+ *   - css/polish.css
+ *   - css/celebration.css
+ *   - js/features/celebration.js
+ *
+ * Tool không kiểm tra các file nâng cấp này khớp bản gốc,
+ * vì chúng là lớp UI additive, không được thay đổi logic gốc.
  */
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const originalPath = path.resolve(process.argv[2] || path.join(root, 'legacy', 'index.original.html'));
+const root = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..'
+);
 
-const read = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+const originalPath = path.resolve(
+  process.argv[2] ||
+  path.join(root, 'legacy', 'index.original.html')
+);
+
+const read = (p) =>
+  fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 
 if (!fs.existsSync(originalPath)) {
   console.error(`Không thấy file gốc: ${originalPath}`);
-  console.error('Hãy chép file index.html cũ của bạn vào legacy/index.original.html (không sửa gì) rồi chạy lại.');
+  console.error(
+    'Hãy chép file index.html cũ vào legacy/index.original.html rồi chạy lại.'
+  );
   process.exit(2);
 }
 
-// Đoạn switchAuthTab NGUYÊN BẢN của bản gốc (vùng [3.0:L5] được gỡ và thay bằng đoạn này trước khi so sánh).
 const ORIGINAL_SWITCH_AUTH_TAB = `
 function switchAuthTab(tab) {
   document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
@@ -48,152 +61,390 @@ function switchAuthTab(tab) {
 
 const orig = read(originalPath);
 const next = read(path.join(root, 'index.html'));
-const cssFiles = ['base', 'layout', 'components', 'features'].map((n) => read(path.join(root, 'css', `${n}.css`)));
+
+const coreCssFiles = ['base', 'layout', 'components', 'features']
+  .map((name) => read(path.join(root, 'css', `${name}.css`)));
+
+const upgradeCssFiles = ['polish', 'celebration']
+  .filter((name) =>
+    fs.existsSync(path.join(root, 'css', `${name}.css`))
+  )
+  .map((name) => read(path.join(root, 'css', `${name}.css`)));
+
 const legacyJs = read(path.join(root, 'js', 'legacy.js'));
 
 const styleMatch = orig.match(/<style>([\s\S]*?)<\/style>/);
 const scriptMatch = orig.match(/<script>([\s\S]*?)<\/script>/);
-if (!styleMatch || !scriptMatch || orig.indexOf('<body>') < 0) {
-  console.error('File gốc không có đủ <style>, <script> nội tuyến và <body> như dự kiến.');
+
+if (!styleMatch || !scriptMatch || !orig.includes('<body>')) {
+  console.error(
+    'File gốc không có đủ <style>, <script> nội tuyến và <body>.'
+  );
   process.exit(2);
 }
 
 let failed = 0;
-const report = (ok, label, detail) => {
-  console.log(`${ok ? '[ĐẠT] ' : '[LỆCH]'} ${label}`);
+
+const report = (ok, label, detail = '') => {
+  console.log(`${ok ? '[ĐẠT]' : '[LỆCH]'} ${label}`);
+
   if (!ok) {
-    failed++;
-    if (detail) console.log(detail);
+    failed += 1;
+
+    if (detail) {
+      console.log(detail);
+    }
   }
 };
 
-const ws = (s) => s.replace(/\s+/g, ' ').trim();
+const ws = (value) =>
+  value
+    .replace(/\s+/g, ' ')
+    .trim();
 
-function firstDiff(a, b) {
-  const n = Math.min(a.length, b.length);
-  let i = 0;
-  while (i < n && a[i] === b[i]) i++;
-  const cut = (s) => s.slice(Math.max(0, i - 40), i + 60);
-  return `    vị trí ${i}\n    gốc: …${cut(a)}\n    mới: …${cut(b)}`;
+function firstDiff(original, current) {
+  const length = Math.min(original.length, current.length);
+  let index = 0;
+
+  while (index < length && original[index] === current[index]) {
+    index += 1;
+  }
+
+  const slice = (value) =>
+    value.slice(Math.max(0, index - 40), index + 60);
+
+  return [
+    `    vị trí ${index}`,
+    `    gốc: …${slice(original)}`,
+    `    mới: …${slice(current)}`
+  ].join('\n');
 }
 
-// 1. HEAD ------------------------------------------------------------------------------------------
+/* ---------------------------------------------------------
+   1. HEAD
+   --------------------------------------------------------- */
+
 {
-  const origHead = orig.slice(0, orig.indexOf('<body>')).replace(styleMatch[0], '');
+  const originalHead = orig
+    .slice(0, orig.indexOf('<body>'))
+    .replace(styleMatch[0], '');
+
   const nextHead = next
     .slice(0, next.indexOf('<body>'))
-    .replace(/<link rel="stylesheet" href="css\/[a-z]+\.css"\s*\/?>/g, '');
-  const a = ws(origHead);
-  const b = ws(nextHead);
-  report(a === b, '<head> giống bản gốc (trừ <style> → 4 thẻ <link>)', firstDiff(a, b));
-  const links = (next.match(/<link rel="stylesheet" href="css\/[a-z]+\.css"/g) || []).length;
-  report(links === 4, 'index.html nạp đủ 4 file CSS', `    tìm thấy ${links} thẻ <link>, cần 4`);
-}
+    .replace(
+      /<link rel="stylesheet" href="css\/[a-z]+\.css"\s*\/?>/g,
+      ''
+    );
 
-// 2. CSS -------------------------------------------------------------------------------------------
-{
-  const normCss = (s) => s
-    .replace(/\s+/g, ' ')
-    .replace(/\s*([{};:,])\s*/g, '$1')
-    .replace(/;}/g, '}')
-    .trim();
-  const blocks = (css) => {
-    css = css.replace(/\/\*[\s\S]*?\*\//g, '');
-    const out = [];
-    let depth = 0;
-    let start = 0;
-    for (let i = 0; i < css.length; i++) {
-      if (css[i] === '{') depth++;
-      else if (css[i] === '}') {
-        depth--;
-        if (depth === 0) {
-          out.push(normCss(css.slice(start, i + 1)));
-          start = i + 1;
-        }
-      }
-    }
-    return out;
-  };
-  const count = (arr) => arr.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map());
-  const A = count(blocks(styleMatch[1]));
-  const B = count(blocks(cssFiles.join('\n')));
-  const missing = [];
-  const extra = [];
-  for (const [k, v] of A) if ((B.get(k) || 0) < v) missing.push(k);
-  for (const [k, v] of B) if ((A.get(k) || 0) < v) extra.push(k);
-  const total = [...A.values()].reduce((x, y) => x + y, 0);
   report(
-    !missing.length && !extra.length,
-    `CSS: ${total} khối luật trùng khớp giữa <style> gốc và 4 file css/`,
-    [
-      ...missing.map((k) => `    THIẾU trong css/: ${k.slice(0, 110)}`),
-      ...extra.map((k) => `    THỪA trong css/: ${k.slice(0, 110)}`)
-    ].join('\n')
+    ws(originalHead) === ws(nextHead),
+    '<head> giống bản gốc (trừ <style> → các thẻ <link> CSS)',
+    firstDiff(ws(originalHead), ws(nextHead))
+  );
+
+  const coreLinks = (
+    next.match(
+      /<link rel="stylesheet" href="css\/(?:base|layout|components|features)\.css"/g
+    ) || []
+  ).length;
+
+  report(
+    coreLinks === 4,
+    'index.html nạp đủ 4 file CSS lift-and-shift',
+    `    tìm thấy ${coreLinks}/4: base, layout, components, features`
+  );
+
+  const upgradeLinks = (
+    next.match(
+      /<link rel="stylesheet" href="css\/(?:polish|celebration)\.css"/g
+    ) || []
+  ).length;
+
+  console.log(
+    `[INFO] CSS nâng cấp UI: ${upgradeLinks} file (polish/celebration).`
   );
 }
 
-// 3. BODY ------------------------------------------------------------------------------------------
+/* ---------------------------------------------------------
+   2. CSS GỐC
+   --------------------------------------------------------- */
+
 {
-  const moduleTag = '<script type="module" src="js/legacy.js"></script>';
-  const origBody = orig.slice(orig.indexOf('<body>'), orig.indexOf(scriptMatch[0]));
-  const nextBody = next.slice(next.indexOf('<body>'), next.indexOf(moduleTag));
-  const a = ws(origBody);
-  const b = ws(nextBody);
-  report(next.includes(moduleTag), 'index.html nạp js/legacy.js dạng module', '    thiếu thẻ <script type="module" src="js/legacy.js">');
-  report(a === b, 'Markup <body> giống bản gốc', firstDiff(a, b));
+  const normalizeCss = (value) =>
+    value
+      .replace(/\s+/g, ' ')
+      .replace(/\s*([{};:,])\s*/g, '$1')
+      .replace(/;}/g, '}')
+      .trim();
+
+  const extractBlocks = (css) => {
+    const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const blocks = [];
+
+    let depth = 0;
+    let start = 0;
+
+    for (let index = 0; index < noComments.length; index += 1) {
+      const character = noComments[index];
+
+      if (character === '{') {
+        depth += 1;
+      } else if (character === '}') {
+        depth -= 1;
+
+        if (depth === 0) {
+          blocks.push(
+            normalizeCss(noComments.slice(start, index + 1))
+          );
+
+          start = index + 1;
+        }
+      }
+    }
+
+    return blocks;
+  };
+
+  const countBlocks = (blocks) =>
+    blocks.reduce((map, block) => {
+      map.set(block, (map.get(block) || 0) + 1);
+      return map;
+    }, new Map());
+
+  const originalBlocks = countBlocks(
+    extractBlocks(styleMatch[1])
+  );
+
+  const currentCoreBlocks = countBlocks(
+    extractBlocks(coreCssFiles.join('\n'))
+  );
+
+  const missing = [];
+  const extra = [];
+
+  for (const [block, count] of originalBlocks) {
+    if ((currentCoreBlocks.get(block) || 0) < count) {
+      missing.push(block);
+    }
+  }
+
+  for (const [block, count] of currentCoreBlocks) {
+    if ((originalBlocks.get(block) || 0) < count) {
+      extra.push(block);
+    }
+  }
+
+  const total = [...originalBlocks.values()]
+    .reduce((sum, count) => sum + count, 0);
+
+  report(
+    missing.length === 0 && extra.length === 0,
+    `CSS gốc: ${total} khối luật trùng khớp giữa <style> gốc và 4 file CSS lift-and-shift`,
+    [
+      ...missing.map(
+        (block) => `    THIẾU trong css/: ${block.slice(0, 110)}`
+      ),
+      ...extra.map(
+        (block) => `    THỪA trong css/: ${block.slice(0, 110)}`
+      )
+    ].join('\n')
+  );
+
+  if (upgradeCssFiles.length) {
+    console.log(
+      `[INFO] Đã bỏ qua ${upgradeCssFiles.length} file CSS nâng cấp UI khỏi phép so sánh khớp 1:1.`
+    );
+  }
 }
 
-// 4. JAVASCRIPT ------------------------------------------------------------------------------------
+/* ---------------------------------------------------------
+   3. BODY
+   --------------------------------------------------------- */
+
 {
-  const region = (name) => new RegExp(`^[ \\t]*// \\[3\\.0:${name}\\] BEGIN[\\s\\S]*?// \\[3\\.0:${name}\\] END[ \\t]*\\n?`, 'm');
+  const moduleTag =
+    '<script type="module" src="js/legacy.js"></script>';
+
+  const originalBody = orig.slice(
+    orig.indexOf('<body>'),
+    orig.indexOf(scriptMatch[0])
+  );
+
+  const nextBody = next.slice(
+    next.indexOf('<body>'),
+    next.indexOf(moduleTag)
+  );
+
+  report(
+    next.includes(moduleTag),
+    'index.html nạp js/legacy.js dạng module',
+    '    thiếu <script type="module" src="js/legacy.js">'
+  );
+
+  report(
+    ws(originalBody) === ws(nextBody),
+    'Markup <body> giống bản gốc',
+    firstDiff(ws(originalBody), ws(nextBody))
+  );
+}
+
+/* ---------------------------------------------------------
+   4. JAVASCRIPT GỐC
+   --------------------------------------------------------- */
+
+{
+  const region = (name) =>
+    new RegExp(
+      `^[ \\t]*// \\[3\\.0:${name}\\] BEGIN[\\s\\S]*?// \\[3\\.0:${name}\\] END[ \\t]*\\n?`,
+      'm'
+    );
+
   let js = legacyJs;
   const problems = [];
+
   for (const name of ['HEADER', 'L5', 'BRIDGE']) {
     if (!region(name).test(js)) {
       problems.push(`    thiếu vùng [3.0:${name}] trong js/legacy.js`);
       continue;
     }
-    js = js.replace(region(name), () => (name === 'L5' ? `${ORIGINAL_SWITCH_AUTH_TAB}\n` : ''));
-  }
-  const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean);
-  const A = lines(scriptMatch[1]);
-  const B = lines(js);
 
-  // So sánh theo LCS để chỉ ra đúng các dòng lệch
-  const n = A.length;
-  const m = B.length;
-  const W = m + 1;
-  const dp = new Uint16Array((n + 1) * W);
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i * W + j] = A[i] === B[j] ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+    js = js.replace(
+      region(name),
+      () => (name === 'L5' ? `${ORIGINAL_SWITCH_AUTH_TAB}\n` : '')
+    );
+  }
+
+  const toLines = (value) =>
+    value
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+  const originalLines = toLines(scriptMatch[1]);
+  const currentLines = toLines(js);
+
+  const n = originalLines.length;
+  const m = currentLines.length;
+  const width = m + 1;
+
+  const dp = new Uint16Array((n + 1) * width);
+
+  for (let i = n - 1; i >= 0; i -= 1) {
+    for (let j = m - 1; j >= 0; j -= 1) {
+      dp[i * width + j] =
+        originalLines[i] === currentLines[j]
+          ? dp[(i + 1) * width + j + 1] + 1
+          : Math.max(
+              dp[(i + 1) * width + j],
+              dp[i * width + j + 1]
+            );
     }
   }
+
   const hunks = [];
   let i = 0;
   let j = 0;
-  let cur = null;
-  const flush = () => { if (cur) { hunks.push(cur); cur = null; } };
+  let currentHunk = null;
+
+  const flush = () => {
+    if (currentHunk) {
+      hunks.push(currentHunk);
+      currentHunk = null;
+    }
+  };
+
   while (i < n || j < m) {
-    if (i < n && j < m && A[i] === B[j]) { flush(); i++; j++; continue; }
-    cur = cur || { aLine: i + 1, bLine: j + 1, minus: [], plus: [] };
-    if (j >= m || (i < n && dp[(i + 1) * W + j] >= dp[i * W + j + 1])) cur.minus.push(A[i++]);
-    else cur.plus.push(B[j++]);
+    if (
+      i < n &&
+      j < m &&
+      originalLines[i] === currentLines[j]
+    ) {
+      flush();
+      i += 1;
+      j += 1;
+      continue;
+    }
+
+    currentHunk = currentHunk || {
+      originalLine: i + 1,
+      currentLine: j + 1,
+      removed: [],
+      added: []
+    };
+
+    if (
+      j >= m ||
+      (i < n &&
+        dp[(i + 1) * width + j] >=
+          dp[i * width + j + 1])
+    ) {
+      currentHunk.removed.push(originalLines[i]);
+      i += 1;
+    } else {
+      currentHunk.added.push(currentLines[j]);
+      j += 1;
+    }
   }
+
   flush();
 
   const detail = [
     ...problems,
-    ...hunks.slice(0, 8).map((h) =>
-      `    @@ dòng gốc ~${h.aLine} / dòng mới ~${h.bLine} @@\n` +
-      h.minus.slice(0, 6).map((l) => `    - ${l.slice(0, 110)}`).join('\n') +
-      (h.minus.length ? '\n' : '') +
-      h.plus.slice(0, 6).map((l) => `    + ${l.slice(0, 110)}`).join('\n')
+    ...hunks.slice(0, 8).map((hunk) =>
+      [
+        `    @@ dòng gốc ~${hunk.originalLine} / dòng mới ~${hunk.currentLine} @@`,
+        hunk.removed
+          .slice(0, 6)
+          .map((line) => `    - ${line.slice(0, 110)}`)
+          .join('\n'),
+        hunk.added
+          .slice(0, 6)
+          .map((line) => `    + ${line.slice(0, 110)}`)
+          .join('\n')
+      ]
+        .filter(Boolean)
+        .join('\n')
     ),
-    hunks.length > 8 ? `    … còn ${hunks.length - 8} vùng lệch khác` : ''
-  ].filter(Boolean).join('\n');
-  report(!problems.length && !hunks.length, `JavaScript: ${A.length} dòng mã trùng khớp (ngoài 3 vùng [3.0])`, detail);
+    hunks.length > 8
+      ? `    … còn ${hunks.length - 8} vùng lệch khác`
+      : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  report(
+    problems.length === 0 && hunks.length === 0,
+    `JavaScript gốc: ${originalLines.length} dòng mã trùng khớp, ngoài 3 vùng [3.0]`,
+    detail
+  );
 }
 
-console.log(failed ? `\nCó ${failed} mục lệch — gửi mình phần [LỆCH] ở trên để xử lý.` : '\nTất cả đạt: Bước 3.0 chỉ khác bản gốc đúng 3 vùng đã đánh dấu.');
+/* ---------------------------------------------------------
+   5. FILE NÂNG CẤP UI
+   --------------------------------------------------------- */
+
+{
+  const upgradeFiles = [
+    'css/polish.css',
+    'css/celebration.css',
+    'js/features/celebration.js'
+  ];
+
+  const present = upgradeFiles.filter((file) =>
+    fs.existsSync(path.join(root, file))
+  );
+
+  console.log(
+    `[INFO] File nâng cấp UI phát hiện: ${
+      present.length ? present.join(', ') : 'chưa có'
+    }`
+  );
+}
+
+console.log(
+  failed
+    ? `\nCó ${failed} mục lệch — gửi phần [LỆCH] ở trên để xử lý.`
+    : '\nBước 3.0 đạt: logic/markup/CSS gốc được bảo toàn; các file UI nâng cấp chỉ là lớp additive.'
+);
+
 process.exit(failed ? 1 : 0);
