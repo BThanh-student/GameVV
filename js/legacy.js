@@ -464,8 +464,13 @@ let myChoice = { key: null, idx: null };
 
 // ==================== MÔ-ĐUN THUẬT TOÁN GACHA & NIÊM PHONG MÙ ====================
 // [GACHA-PHASE-FIX] Pha đầu/giữa/cuối do MỘT hàm duy nhất quyết định: phaseOfTurn().
-const GACHA_RATIO = 0.35;
+// [GACHA-FIX] BEGIN
+// Số vòng Gacha = max(GACHA_MIN, round(số câu × GACHA_RATIO)), tối đa bằng số lượt có thể (lượt 2..N; lượt 1 không bao giờ có Gacha).
+// Trước đây 0.35 cho ván 8 câu chỉ 3 vòng (≈43% số lượt khả dĩ). Nâng lên 0.5 → ván 8 câu có 4 vòng.
+// Chỉnh hai hằng số này là đủ: lịch niêm phong, chia pha và bộ test tools/test-gacha.mjs đều đọc từ đây.
+const GACHA_RATIO = 0.5;
 const GACHA_MIN = 3;
+// [GACHA-FIX] END
 
 const GachaDeckEngine = {
   WEIGHTS: {
@@ -947,8 +952,15 @@ function applyInstantCard(player, card) {
       player.effects.shield -= 1;
       player.cardLog = `🛡️ Đại Ma Khiên đã chặn đứng [Tam Tai]!`;
     } else {
+      // [GACHA-FIX] BEGIN
+      // sort(() => Math.random() - 0.5) không xáo đều: Sức khỏe bị trừ ~91% thay vì 75%. Dùng Fisher–Yates.
       const keys = ['study', 'health', 'finance', 'character'];
-      const chosen = keys.sort(() => Math.random() - 0.5).slice(0, 3);
+      for (let i = keys.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [keys[i], keys[j]] = [keys[j], keys[i]];
+      }
+      const chosen = keys.slice(0, 3);
+      // [GACHA-FIX] END
       chosen.forEach(k => modifyStat(player, k, -10));
       player.cardLog = `🌑 [Khí Vận - Tam Tai]: 3 chỉ số ngẫu nhiên bị -10 điểm!`;
     }
